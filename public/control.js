@@ -423,7 +423,7 @@ const songEls = {
   sw: { list: $('songListSw'), search: $('songSearchSw') },
   en: { list: $('songListEn'), search: $('songSearchEn') },
 };
-const songNumber = (id) => id.replace(/\D/g, '');
+const songNumber = (id) => id.replace(/^\D+/, ''); // n26a -> 26a
 
 // Lower case, no punctuation, single spaces: "Oh, now I see" -> "oh now i see"
 const plainWords = (s) => s.toLowerCase().replace(/['’‘`]/g, '').replace(/[^\p{L}\d]+/gu, ' ').trim();
@@ -449,9 +449,7 @@ function lineWith(song, text) {
 function matchingSongs(lang, text = songEls[lang].search.value) {
   const q = text.trim();
   if (/^\d+$/.test(q)) {
-    return songs[lang]
-      .filter((s) => songNumber(s.id).startsWith(q))
-      .sort((a, b) => songNumber(a.id) - songNumber(b.id));
+    return songs[lang].filter((s) => songNumber(s.id).startsWith(q));
   }
   const byTitle = songs[lang].filter((s) => squash(s.title).includes(squash(q)));
   const words = plainWords(q);
@@ -820,7 +818,7 @@ let updating = false;
 
 function renderUpdates() {
   const { version, available, notes, supported, reason, error, checkedAt } = update;
-  $('versionBtn').textContent = `OrionView ${version}, check for updates`;
+  $('aboutVersion').textContent = `Version ${version}`;
   $('updateBtn').hidden = !available;
   $('updateHeading').textContent = available ? `OrionView ${available} is ready to install` : `OrionView ${version}`;
   $('updateState').textContent = available
@@ -846,7 +844,7 @@ async function checkUpdates() {
 }
 
 function openUpdates() {
-  $('keysDialog').close();
+  $('aboutDialog').close();
   $('updateDialog').showModal();
 }
 
@@ -871,7 +869,7 @@ async function installUpdate() {
 }
 
 $('updateBtn').addEventListener('click', openUpdates);
-$('versionBtn').addEventListener('click', () => { openUpdates(); checkUpdates(); });
+$('aboutUpdateBtn').addEventListener('click', () => { openUpdates(); checkUpdates(); });
 $('updateLater').addEventListener('click', () => $('updateDialog').close());
 $('updateNow').addEventListener('click', () => (update.available ? installUpdate() : checkUpdates()));
 $('updateDialog').addEventListener('cancel', (e) => { if (updating) e.preventDefault(); });
@@ -889,6 +887,7 @@ const COMMANDS = [
   { name: 'Switch between dark and light', run: () => $('themeToggleBtn').click() },
   { name: 'Check for updates', run: () => { openUpdates(); checkUpdates(); } },
   { name: 'Keyboard shortcuts', run: () => $('keysDialog').showModal() },
+  { name: 'About OrionView, contacts and donations', run: () => $('aboutDialog').showModal() },
 ];
 const MAX_PER_KIND = 5;
 let found = [];
@@ -976,6 +975,18 @@ document.addEventListener('keydown', (e) => {
 });
 
 $('keysBtn').addEventListener('click', () => $('keysDialog').showModal());
+$('aboutBtn').addEventListener('click', () => $('aboutDialog').showModal());
+$('aboutDialog').addEventListener('close', () => { $('giveCopyBtn').textContent = 'Copy number'; });
+// Answers on the button, because a toast would be behind the open window
+$('giveCopyBtn').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('giveNumber').textContent.replace(/\s/g, ''));
+    $('giveCopyBtn').textContent = 'Copied';
+  } catch {
+    getSelection().selectAllChildren($('giveNumber'));
+    $('giveCopyBtn').textContent = 'Press Ctrl+C';
+  }
+});
 
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;

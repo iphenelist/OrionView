@@ -5,11 +5,12 @@ A local web app for displaying Bible verses, song lyrics and PowerPoint slides d
 ## Features
 
 - **Bible** — choose Swahili (Union Version) or English (King James Version) in the control panel, then pick a book, chapter and verse. The text is in a local SQLite database (`bibles.sqlite`).
-- **Songs** — English (`songs/en`) and Swahili (`songs/sw`) lyrics libraries, searchable by title, number or the words inside the song.
+- **Songs** — English (`songs/en`) and Swahili (`songs/sw`) lyrics libraries, searchable by title, number or the words inside the song. They are listed by number, as in the song books.
 - **PowerPoint** — add `.pptx`, `.ppt`, `.ppsx`, `.pps` or `.odp` files in the Slides tab. Slide transitions and click animations play on the screen. Adding a file uses LibreOffice, which the setup script installs by itself; showing a file that was already added does not need it.
 - **Watermark** — the name OrionView, with "© 2026 Orion Digital Tz" below it, appears faintly behind the slides in the control panel, and in the bottom-right corner of the live monitor, display window and OBS output. In OBS it shows only while a verse or song is on screen.
 - **Backgrounds** — choose one of the default images in `public/backgrounds`, upload your own images or videos (saved in `public/uploads`), or set a plain background colour. The text box colour can be changed too.
 - **Display window** — `/display` is a full-screen page for a projector or second screen. Double-click it to enter or leave full screen.
+- **About** — the button at the top right shows the version, the developer and company contacts, and how to donate.
 - **OBS (optional)** — choose the screen button at the top of the control panel and turn on "Show in OBS", then add `overlay.html` as an OBS Browser Source. It is off by default and the choice is saved in `settings.json`. OBS only displays; it cannot control the app.
 
 ## Using the control panel
@@ -70,7 +71,7 @@ The port can be changed with the `PORT` environment variable.
 
 ## Updates
 
-When a newer version is released, an **Update available** button appears at the top of the control panel. **Update now** downloads it, restarts the app and reloads the screens. To look for one yourself, press Ctrl+K and choose "Check for updates".
+When a newer version is released, an **Update available** button appears at the top of the control panel. **Update now** downloads it, restarts the app and reloads the screens. To look for one yourself, open **About** at the top right and choose "Check for updates".
 
 - Backgrounds, presentations, settings and the schedule are kept. App files that were edited by hand are replaced; the old ones are in `previous-version`.
 - The update is refused while something is on the screen.

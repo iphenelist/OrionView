@@ -381,6 +381,9 @@ function loadEnglishMeta() {
 
 const englishSongPath = (id) => path.join(EN_DIR, `${String(id).padStart(3, '0')}.md`);
 
+// In the order of the song book: 2 before 10, and 26a right after 26
+const byNumber = (a, b) => a.id.localeCompare(b.id, 'en', { numeric: true });
+
 function englishSongList() {
   const songs = loadEnglishMeta();
   return Object.entries(songs)
@@ -389,7 +392,7 @@ function englishSongList() {
       const lyrics = fs.existsSync(filePath) ? stripHeaderBlock(fs.readFileSync(filePath, 'utf8')) : '';
       return { id, title: title.trim(), lyrics };
     })
-    .sort((a, b) => a.title.localeCompare(b.title));
+    .sort(byNumber);
 }
 
 function swahiliTitleFromFirstLine(line) {
@@ -414,7 +417,7 @@ function swahiliSongList() {
     if (!title) continue;
     list.push({ id: file.replace(SW_EXT_RE, ''), title, lyrics: stripHeaderBlock(content) });
   }
-  return list.sort((a, b) => a.title.localeCompare(b.title));
+  return list.sort(byNumber);
 }
 
 // Lyrics are included so the control panel can search the words inside songs

@@ -101,6 +101,9 @@ test('songs are listed in both languages, with their words', async () => {
     const songs = (await request(`/api/songs?lang=${lang}`)).json();
     assert.ok(songs.length > 100, `${lang}: ${songs.length} songs`);
     assert.ok(songs.every((s) => s.title && s.lyrics), lang);
+    const numbers = songs.map((s) => parseInt(s.id.replace(/^\D+/, ''), 10));
+    assert.deepEqual(numbers, [...numbers].sort((a, b) => a - b), `${lang}: in the order of the song book`);
+    if (lang === 'sw') assert.equal(songs[songs.findIndex((s) => s.id === 'n26') + 1].id, 'n26a');
   }
 });
 

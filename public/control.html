@@ -21,6 +21,7 @@
     <symbol id="i-screen" viewBox="0 0 20 20"><path d="M2.5 4h15v9.5h-15zM10 13.5V17M6.5 17h7" /></symbol>
     <symbol id="i-theme" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5" /><path d="M10 3.5v13a6.5 6.5 0 0 0 0-13z" fill="currentColor" /></symbol>
     <symbol id="i-keys" viewBox="0 0 20 20"><path d="M2 5.5h16v9H2zM5 8.5h.01M8.3 8.5h.01M11.6 8.5h.01M15 8.5h.01M6 11.7h8" /></symbol>
+    <symbol id="i-about" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" /><path d="M10 9.25v4.25M10 6.5h.01" /></symbol>
   </svg>
 
   <header class="topbar">
@@ -40,6 +41,7 @@
       </button>
       <button type="button" class="bar-btn square" id="keysBtn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><svg class="icon"><use href="#i-keys" /></svg></button>
       <button type="button" class="bar-btn square" id="themeToggleBtn"><svg class="icon"><use href="#i-theme" /></svg></button>
+      <button type="button" class="bar-btn" id="aboutBtn" aria-label="About OrionView" title="About OrionView"><svg class="icon"><use href="#i-about" /></svg><span>About</span></button>
     </div>
   </header>
 
@@ -187,8 +189,50 @@
       <div><dt><kbd>Esc</kbd></dt><dd>Clear the screen, keep the background</dd></div>
     </dl>
     <p>A presentation remote works too: its buttons send Page Down and Page Up.</p>
-    <p><button type="button" class="link" id="versionBtn">OrionView</button></p>
     <form method="dialog"><button class="btn full">Close</button></form>
+  </dialog>
+
+  <dialog id="aboutDialog" class="about" aria-labelledby="aboutHeading">
+    <div class="about-head">
+      <img src="/assets/orion-mark.png" alt="" width="52" height="52" />
+      <div>
+        <h2 id="aboutHeading">OrionView</h2>
+        <p id="aboutVersion"></p>
+      </div>
+      <button type="button" class="btn" id="aboutUpdateBtn">Check for updates</button>
+    </div>
+    <div class="about-body">
+      <p>Shows Bible verses, songs and PowerPoint in church, on a projector or in OBS. It is free and open source.</p>
+
+      <section class="support">
+        <h3>Support OrionView</h3>
+        <p>If OrionView helps your church, you can give to keep it growing. Send any amount by mobile money to:</p>
+        <div class="give">
+          <strong id="giveNumber">+255 703 540 517</strong>
+          <button type="button" class="btn go" id="giveCopyBtn">Copy number</button>
+        </div>
+        <p><a href="https://wa.me/255786540517?text=Hello%20Orion%20Digital%20Tz%2C%20I%20would%20like%20to%20support%20OrionView." target="_blank" rel="noopener">Ask us on WhatsApp</a></p>
+      </section>
+
+      <h3>Developer</h3>
+      <dl>
+        <div><dt>Name</dt><dd>Innocent Metumba</dd></div>
+        <div><dt>Role</dt><dd>Founder and CTO, Orion Digital Tz</dd></div>
+        <div><dt>GitHub</dt><dd><a href="https://github.com/iphenelist/OrionView" target="_blank" rel="noopener">iphenelist/OrionView</a></dd></div>
+      </dl>
+
+      <h3>Company</h3>
+      <dl>
+        <div><dt>Name</dt><dd>Orion Digital Tz</dd></div>
+        <div><dt>Services</dt><dd>Graphic design, printing and web development</dd></div>
+        <div><dt>Place</dt><dd>Mabibo, Dar es Salaam, Tanzania</dd></div>
+        <div><dt>Phone</dt><dd>+255 698 664 070</dd></div>
+        <div><dt>WhatsApp</dt><dd><a href="https://wa.me/255786540517" target="_blank" rel="noopener">+255 786 540 517</a></dd></div>
+        <div><dt>Email</dt><dd><a href="mailto:oriondigitaltanzania@gmail.com">oriondigitaltanzania@gmail.com</a></dd></div>
+        <div><dt>Social media</dt><dd><a href="https://www.instagram.com/oriondigital_tz/" target="_blank" rel="noopener">Instagram</a>, <a href="https://www.tiktok.com/@oriondigitaltanzania" target="_blank" rel="noopener">TikTok</a></dd></div>
+      </dl>
+    </div>
+    <form method="dialog"><p>&copy; 2026 Orion Digital Tz</p><button class="btn">Close</button></form>
   </dialog>
 
   <dialog id="updateDialog" aria-labelledby="updateHeading">
