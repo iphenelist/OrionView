@@ -41,4 +41,6 @@ jobs:
             echo "Version $version is already released."
             exit 0
           fi
-          gh release create "v$version" --target "$GITHUB_SHA" --title "OrionView $version" --generate-notes
+          # The same name every time, so the download link on the GitHub page always gives the newest version
+          git archive --format=zip --prefix=OrionView/ --output=OrionView.zip HEAD
+          gh release create "v$version" OrionView.zip --target "$GITHUB_SHA" --title "OrionView $version" --generate-notes
