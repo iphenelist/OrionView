@@ -79,10 +79,24 @@ When a newer version is released, an **Update available** button appears at the 
 
 ### Releasing a new version
 
-1. Raise `"version"` in `package.json`, for example from `1.0.0` to `1.1.0`, and push.
-2. On GitHub, create a release with the tag `v1.1.0`. What you write in the description is shown to users.
+1. Run `npm version 1.2.3 --no-git-tag-version` with the new version number.
+2. Commit and push to `main`.
 
-The tag and the version must be the same, or the update is refused. Updates come from the repository named in `package.json`, which must be public.
+GitHub then runs the checks and, if they all pass, publishes the release by itself. Do not create the release by hand. The description, which users see in the app, can be edited on GitHub afterwards.
+
+Updates come from the repository named in `package.json`, which must be public.
+
+### Automatic checks
+
+These run on every pull request, every week, and before every release (`.github/workflows/`):
+
+- the tests (`npm test`) on Windows and Linux
+- the setup files, by really starting the app with them
+- known security problems in the packages
+- passwords and keys left in the code
+- security mistakes in the code (CodeQL; this one does not hold back a release)
+
+Dependabot opens a pull request when a package has a newer version. To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Access from other devices
 
@@ -110,6 +124,7 @@ public/
   overlay.html           Display page, used by both /display and OBS
   backgrounds/           Default background images that come with the app
   uploads/               Images and videos added by the user
+test/                   Automatic tests (npm test)
 songs/
   en/                    English song lyrics + meta.json (id -> title)
   sw/                    Swahili song lyrics (title read from first line of each file)

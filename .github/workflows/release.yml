@@ -1,0 +1,44 @@
+# To release: change the version (npm version 1.2.3 --no-git-tag-version), commit and push to main.
+# When the checks pass, this publishes the release, and installed copies of OrionView offer the update.
+# A push that does not change the version only runs the checks.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  release:
+    name: Publish if the version is new
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # to create the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version package.json)
+          if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The version must look like 1.2.3, not $version"
+            exit 1
+          fi
+          tags=$(git ls-remote --tags origin "refs/tags/v$version")
+          if [ -n "$tags" ]; then
+            echo "Version $version is already released."
+            exit 0
+          fi
+          gh release create "v$version" --target "$GITHUB_SHA" --title "OrionView $version" --generate-notes
