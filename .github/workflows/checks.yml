@@ -50,21 +50,38 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Start the app with the setup file and open the control panel
+      - name: Start the app with the setup file
+        timeout-minutes: 5
         env:
           START: ${{ matrix.start }}
         run: |
-          $START < /dev/null > setup.log 2>&1 &
-          for _ in $(seq 90); do
-            if curl -fs http://localhost:3000/control.html | grep -q '<title>OrionView Control Panel</title>'; then
-              cat setup.log
-              exit 0
-            fi
-            sleep 2
-          done
+          # It must end by itself, and leave the app running
+          $START < /dev/null > setup.log 2>&1 || { cat setup.log orionview.log; exit 1; }
           cat setup.log
-          echo "::error::The control panel did not open"
-          exit 1
+          grep -q 'open OrionView with its icon' setup.log
+          curl -fsS http://localhost:3000/control.html | grep '<title>OrionView Control Panel</title>'
+      - name: Quit
+        run: |
+          curl -fsS -X POST http://localhost:3000/api/quit
+          sleep 3
+          cat orionview.log
+          if curl -s http://localhost:3000/control.html; then echo 'still running'; exit 1; fi
+          grep -q 'OrionView was closed' orionview.log
+      - name: Start it again with the Windows icon
+        if: runner.os == 'Windows'
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          $link = Join-Path ([Environment]::GetFolderPath('Desktop')) 'OrionView.lnk'
+          Start-Process -FilePath $link
+          foreach ($i in 1..60) {
+            Start-Sleep 1
+            try { $page = Invoke-WebRequest http://localhost:3000/control.html; break } catch {}
+          }
+          if (-not $page) { Get-Content orionview.log; throw 'The icon did not start OrionView' }
+          $windows = Get-Process node | Where-Object MainWindowHandle -ne 0
+          if ($windows) { throw 'The app has a visible window' }
+          Invoke-RestMethod -Method Post http://localhost:3000/api/quit
 
   packages:
     name: Known security problems in packages

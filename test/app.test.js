@@ -125,6 +125,7 @@ test('other websites cannot use the app', async () => {
   const blocked = [{ Origin: 'https://example.com' }, { Host: `example.com:${port}` }];
   for (const headers of blocked) {
     assert.equal((await request('/api/songs', { headers })).status, 403);
+    assert.equal((await request('/api/quit', { method: 'POST', headers })).status, 403);
     assert.equal((await request('/api/update', { method: 'POST', headers })).status, 403);
   }
   const ws = await connect('control', { origin: 'https://example.com' });
@@ -201,4 +202,17 @@ test('an update replaces the app, keeps the user\'s files, and can be undone', (
 test('the version is the same in package.json and package-lock.json', () => {
   const read = (file) => JSON.parse(fs.readFileSync(path.join(APP_DIR, file), 'utf8'));
   assert.equal(read('package-lock.json').version, read('package.json').version);
+});
+
+// Last, because it stops the server
+test('quitting empties the screens and stops the app', async () => {
+  const [control, display] = [await connect('control'), await connect('display')];
+  control.send(JSON.stringify({ action: 'SHOW', text: 'last words' }));
+  await waitFor(() => display.messages.some((m) => m.text === 'last words'), 'the text to reach the display');
+  display.messages.length = 0;
+
+  const exited = server.exitCode === null ? once(server, 'exit') : [server.exitCode];
+  assert.equal((await request('/api/quit', { method: 'POST' })).status, 200);
+  assert.deepEqual((await exited)[0], 0);
+  assert.deepEqual(display.messages.map((m) => m.action), ['HIDE', 'SET_BG']);
 });

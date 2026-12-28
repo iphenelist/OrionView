@@ -3,20 +3,30 @@
 #
 # Nothing needs to be installed first, and no administrator password is needed.
 # If this computer has no suitable Node.js, a private copy is downloaded into
-# the "runtime" folder next to this script. Nothing else on the computer changes.
+# the "runtime" folder next to this script. OrionView is also added to the applications menu.
+# The app then runs in the background, so the terminal can be closed.
+#
+# The menu entry runs:  setup_linux.sh icon <path of node>
 set -euo pipefail
 
 NODE_VERSION="24.19.0"
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUNTIME_DIR="$APP_DIR/runtime"
 TMP_DIR="$APP_DIR/runtime.tmp"
+MODE="${1:-}"
+KNOWN_NODE="${2:-}"
 
 step() { echo "[...] $*"; }
 ok()   { echo "[OK]  $*"; }
 fail() {
   echo "[X]   $*" >&2
   rm -rf "$TMP_DIR"
-  [ -t 0 ] && read -rp "Press Enter to close..."
+  if [ "$MODE" = icon ]; then
+    # There is no terminal to read this in
+    notify-send -i "$APP_DIR/public/assets/icon.png" "OrionView could not start" "Run setup_linux.sh in a terminal to see why: $APP_DIR" 2>/dev/null || true
+  elif [ -t 0 ]; then
+    read -rp "Press Enter to close..."
+  fi
   exit 1
 }
 
@@ -29,6 +39,8 @@ find_node() {
     echo "$RUNTIME_DIR/bin/node"
   elif command -v node >/dev/null 2>&1 && node_ok "$(command -v node)"; then
     command -v node
+  elif [ -n "$KNOWN_NODE" ] && node_ok "$KNOWN_NODE"; then
+    echo "$KNOWN_NODE"
   else
     return 1
   fi
@@ -81,4 +93,4 @@ if [ -z "$NODE" ]; then
 fi
 ok "Node.js $("$NODE" --version)"
 
-"$NODE" "$APP_DIR/run.js" || fail "The app stopped because of the problem shown above."
+"$NODE" "$APP_DIR/run.js" "$MODE" || fail "The app could not start because of the problem shown above."

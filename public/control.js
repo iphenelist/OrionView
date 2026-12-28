@@ -65,13 +65,15 @@ function connect() {
     }
   });
   ws.addEventListener('open', () => {
+    if ($('closedDialog').open) return location.reload(); // opened again after Quit
     $('status').textContent = 'Connected';
     $('status').className = 'connection';
     renderActions();
   });
   ws.addEventListener('close', () => {
-    $('status').textContent = 'Disconnected. Check that OrionView is still running.';
-    $('status').className = 'connection disconnected';
+    const quit = $('closedDialog').open;
+    $('status').textContent = quit ? 'Closed' : 'Disconnected. If this stays, open OrionView again.';
+    $('status').className = quit ? 'connection' : 'connection disconnected';
     renderActions();
     setTimeout(connect, 1500);
   });
@@ -878,6 +880,25 @@ loadUpdates().catch(() => {});
 setTimeout(() => loadUpdates().catch(() => {}), 10000); // the first check runs while the page opens
 setInterval(() => { if (!updating && !$('updateDialog').open) loadUpdates().catch(() => {}); }, 60 * 60 * 1000);
 
+// ---------- Quit ----------
+
+function askQuit() {
+  $('quitText').textContent = status.live
+    ? `“${status.live.reference}” is on the screen now. The projector and OBS will go empty.`
+    : 'The projector and OBS will go empty. Your schedule and files are kept.';
+  $('quitDialog').returnValue = '';
+  $('quitDialog').showModal();
+}
+
+$('quitBtn').addEventListener('click', askQuit);
+$('quitDialog').addEventListener('close', async () => {
+  if ($('quitDialog').returnValue !== 'quit') return;
+  const res = await fetch('/api/quit', { method: 'POST' }).catch(() => null);
+  if (res?.ok) $('closedDialog').showModal();
+  else toast('OrionView did not answer. It may be closed already.');
+});
+$('closedDialog').addEventListener('cancel', (e) => e.preventDefault());
+
 // ---------- Find anything (Ctrl+K) ----------
 
 const COMMANDS = [
@@ -888,6 +909,7 @@ const COMMANDS = [
   { name: 'Check for updates', run: () => { openUpdates(); checkUpdates(); } },
   { name: 'Keyboard shortcuts', run: () => $('keysDialog').showModal() },
   { name: 'About OrionView, contacts and donations', run: () => $('aboutDialog').showModal() },
+  { name: 'Quit OrionView', run: askQuit },
 ];
 const MAX_PER_KIND = 5;
 let found = [];

@@ -10,6 +10,9 @@ settings.json
 public/uploads/
 presentations/
 
+# Messages of the app running in the background
+orionview.log
+
 # Updates
 update/
 previous-version/

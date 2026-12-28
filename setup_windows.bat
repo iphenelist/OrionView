@@ -2,20 +2,27 @@
 @echo off
 setlocal
 title OrionView
-set "ORION_DIR=%~dp0"
+set "ORION_MODE=%~1" 
 set "ORION_SELF=%~f0"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Invoke-Expression ([IO.File]::ReadAllText($env:ORION_SELF))"
 set "RC=%ERRORLEVEL%"
+if "%RC%"=="0" exit /b 0
+if "%ORION_MODE%"=="icon" exit /b %RC%
 echo.
 pause
 exit /b %RC%
+rem An update replaces this file while Windows may still be reading it, and it goes on at the same
+rem position. So the lines above "set RC" must always keep exactly the same length.
 #>
 
 # OrionView - one-click setup and launch for Windows.
 #
 # Nothing needs to be installed first, and administrator rights are not needed.
 # If this computer has no suitable Node.js, a private copy is downloaded into
-# the "runtime" folder next to this file. Nothing else on the computer changes.
+# the "runtime" folder next to this file. An OrionView icon is added to the desktop and Start menu.
+# The app then runs in the background, so this window closes by itself.
+#
+# The icon runs this file too, as:  setup_windows.bat icon
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'  # Invoke-WebRequest is very slow with the progress bar
@@ -28,13 +35,20 @@ $NodeHashes = @{
     'win-x64'   = '57f71ab3652e797d84acddc79c81cc9ff1c6ddb2a1974cdb83f00fee9bff4c73'
     'win-arm64' = '8502f4a50b458d4cc38ed8f2001556c2cd239d464920f74017926ccb1e1c157f'
 }
-$AppDir = "$env:ORION_DIR".TrimEnd('\')
+$AppDir = Split-Path -Parent $env:ORION_SELF
 $RuntimeDir = Join-Path $AppDir 'runtime'
 $TempDir = Join-Path $AppDir 'runtime.tmp'
 
 function Step($msg) { Write-Host "[...] $msg" }
 function Ok($msg)   { Write-Host "[OK]  $msg" -ForegroundColor Green }
-function Fail($msg) { Write-Host "[X]   $msg" -ForegroundColor Red; exit 1 }
+function Show-Problem {
+    # Started from the icon, this window is minimized, so nobody would see the problem
+    if ($env:ORION_MODE -ne 'icon') { return }
+    Add-Type -AssemblyName System.Windows.Forms
+    $text = "OrionView could not start.`n`nOpen setup_windows.bat in this folder to see why:`n$AppDir"
+    [void][Windows.Forms.MessageBox]::Show($text, 'OrionView', 'OK', 'Error')
+}
+function Fail($msg) { Write-Host "[X]   $msg" -ForegroundColor Red; Show-Problem; exit 1 }
 
 function Test-Node($exe) {
     try {
@@ -103,5 +117,7 @@ try {
 }
 
 Set-Location -LiteralPath $AppDir
-& $Node (Join-Path $AppDir 'run.js')
-exit $LASTEXITCODE
+& $Node (Join-Path $AppDir 'run.js') $env:ORION_MODE
+$code = $LASTEXITCODE
+if ($code -ne 0) { Show-Problem }
+exit $code

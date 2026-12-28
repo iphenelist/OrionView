@@ -277,6 +277,18 @@ app.post('/api/update', async (req, res) => {
   setTimeout(() => process.exit(updater.RESTART_CODE), 500); // run.js installs it and starts the app again
 });
 
+// ---------- Quit ----------
+
+app.post('/api/quit', (req, res) => {
+  res.json({ ok: true });
+  // The projector and OBS keep showing the last thing they got, so empty them first
+  lastShow = null;
+  broadcast({ action: 'HIDE' });
+  broadcast({ action: 'SET_BG', url: null });
+  sendStatus();
+  setTimeout(() => process.exit(), 500);
+});
+
 // ---------- Bible API ----------
 
 function findBook(name) {

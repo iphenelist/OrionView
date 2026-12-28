@@ -9,6 +9,8 @@ const DEPS_CHECK = "require('express');require('multer');require('ws');new (requ
 function run(cmd, args, options) {
   return new Promise((resolve) => {
     const child = spawn(cmd, args, { windowsHide: true, ...options });
+    child.stdout?.pipe(process.stdout, { end: false });
+    child.stderr?.pipe(process.stderr, { end: false });
     child.on('error', () => resolve(false));
     child.on('close', (code) => resolve(code === 0));
   });
@@ -23,8 +25,9 @@ function installDeps(dir) {
     path.join(nodeDir, 'node_modules', 'npm', 'bin', 'npm-cli.js'), // Windows
     path.join(nodeDir, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'), // Linux, macOS
   ].find((p) => fs.existsSync(p));
-  const args = ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'];
-  const options = { cwd: dir, stdio: 'inherit' };
+  const args = ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--no-update-notifier', '--loglevel=error'];
+  // Without a terminal, 'inherit' would open a window on Windows
+  const options = { cwd: dir, stdio: process.stdout.isTTY ? 'inherit' : ['ignore', 'pipe', 'pipe'] };
   return npmCli ? run(process.execPath, [npmCli, ...args], options) : run('npm', args, { ...options, shell: process.platform === 'win32' });
 }
 

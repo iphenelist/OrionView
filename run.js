@@ -1,15 +1,25 @@
 // Launcher used by setup_linux.sh and setup_windows.bat.
-// Makes sure the app's packages work, starts the server and opens the control panel.
-// Keeps watching the server, to restart it after an update.
+//
+//   node run.js                sets up what is missing, starts the app in the background, opens the
+//                              control panel and ends, so the terminal can be closed
+//   node run.js icon           the same, started from the OrionView icon
+//   node run.js --background   the part that stays: runs the server and restarts it after an update.
+//                              Its messages go to orionview.log
 
+const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { spawn } = require('child_process');
 const { depsOk, installDeps } = require('./deps');
 const { RESTART_CODE, applyUpdate, undoUpdate } = require('./updater');
+const { addShortcut } = require('./shortcut');
 
 const APP_DIR = __dirname;
 const PORT = Number(process.env.PORT) || 3000;
+const BACKGROUND = '--background';
+const LOG_FILE = path.join(APP_DIR, 'orionview.log');
+const MAX_LOG_SIZE = 1024 * 1024;
+const START_TIMEOUT = 2 * 60 * 1000;
 const CONTROL_URL = `http://localhost:${PORT}/control.html`;
 
 // Resolves to 'free', 'ours' (this app is already running) or 'other'
@@ -33,7 +43,7 @@ function openBrowser(url) {
     process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
     : process.platform === 'darwin' ? ['open', [url]]
     : ['xdg-open', [url]];
-  const child = spawn(cmd, args, { stdio: 'ignore', detached: true });
+  const child = spawn(cmd, args, { stdio: 'ignore', detached: true, windowsHide: true });
   child.on('error', () => console.log(`Open this address in your browser: ${url}`));
   child.unref();
 }
@@ -42,7 +52,10 @@ function openBrowser(url) {
 // Resolves to { started, code } when it stops.
 function runServer(onStarted) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [path.join(APP_DIR, 'server.js')], { cwd: APP_DIR, stdio: ['inherit', 'inherit', 'inherit', 'ipc'] });
+    // Pipes, not 'inherit': on Windows the server would otherwise get a window of its own
+    const child = spawn(process.execPath, [path.join(APP_DIR, 'server.js')], { cwd: APP_DIR, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    child.stdout.pipe(process.stdout, { end: false });
+    child.stderr.pipe(process.stderr, { end: false });
     let started = false;
     let stopped = false;
     const stop = () => child.kill();
@@ -83,27 +96,20 @@ function applyWaitingUpdate() {
   }
 }
 
-async function main() {
+const alreadyRunning = async () => {
   const port = await checkPort();
   if (port === 'other') throw new Error(`Port ${PORT} is being used by another program. Close that program and run this again.`);
-  if (port === 'ours') {
-    console.log('[OK]  The app is already running. Opening the control panel...');
-    openBrowser(CONTROL_URL);
-    return;
-  }
+  return port === 'ours';
+};
 
+// ---------- In the background: starts the server, and again after an update ----------
+
+async function keepRunning() {
+  if (await alreadyRunning()) return;
   let justUpdated = applyWaitingUpdate();
   await preparePackages();
-  console.log('[OK]  App packages');
-
-  let browserOpened = false;
   for (;;) {
-    const { started, code } = await runServer(() => {
-      if (browserOpened) return console.log('[OK]  OrionView is running again');
-      browserOpened = true;
-      openBrowser(CONTROL_URL);
-      console.log('\nKeep this window open while you use the app. Close it to stop the app.\n');
-    });
+    const { started, code } = await runServer(() => console.log('[OK]  OrionView is running'));
     if (code === RESTART_CODE) {
       justUpdated = applyWaitingUpdate();
     } else if (!started && justUpdated) {
@@ -112,12 +118,59 @@ async function main() {
       justUpdated = false;
     } else {
       if (code) throw new Error('OrionView stopped because of an error.');
-      return;
+      return console.log('[OK]  OrionView was closed');
     }
   }
 }
 
-main().catch((err) => {
-  console.error(`[X]   ${err.message}`);
-  process.exit(1);
-});
+// ---------- In the terminal: sets up, starts the background part, and leaves ----------
+
+async function startInBackground() {
+  const isNew = !fs.existsSync(LOG_FILE) || fs.statSync(LOG_FILE).size > MAX_LOG_SIZE;
+  const log = fs.openSync(LOG_FILE, isNew ? 'w' : 'a');
+  fs.writeSync(log, `\n---------- ${new Date().toLocaleString('en-GB')} ----------\n`);
+  const from = fs.fstatSync(log).size;
+  const child = spawn(process.execPath, [__filename, BACKGROUND], { cwd: APP_DIR, detached: true, windowsHide: true, stdio: ['ignore', log, log] });
+  let stopped = false;
+  child.on('error', () => { stopped = true; });
+  child.on('exit', () => { stopped = true; });
+
+  const giveUpAt = Date.now() + START_TIMEOUT;
+  while ((await checkPort()) !== 'ours') {
+    if (stopped || Date.now() > giveUpAt) {
+      const messages = fs.readFileSync(LOG_FILE).subarray(from).toString().trim();
+      throw new Error(`OrionView could not start. These messages are also in ${LOG_FILE}:\n${messages}`);
+    }
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  fs.closeSync(log);
+}
+
+async function launch() {
+  if (await alreadyRunning()) {
+    console.log('[OK]  The app is already running. Opening the control panel...');
+  } else {
+    await preparePackages(); // here, so the first download can be seen
+    console.log('[OK]  App packages');
+    await startInBackground();
+    console.log('[OK]  OrionView is running');
+  }
+  if (!process.argv.includes('icon')) {
+    try {
+      const place = await addShortcut();
+      if (place) console.log(`[OK]  Next time, open OrionView with its icon ${place}`);
+    } catch (err) {
+      console.log(`[!]   The OrionView icon could not be added: ${err.message.split('\n')[0]}`);
+    }
+  }
+  openBrowser(CONTROL_URL);
+  console.log('\nYou can close this window. To stop the app, choose Quit in the control panel.');
+}
+
+(process.argv.includes(BACKGROUND) ? keepRunning() : launch()).then(
+  () => process.exit(),
+  (err) => {
+    console.error(`[X]   ${err.message}`);
+    process.exit(1);
+  }
+);

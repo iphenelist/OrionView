@@ -50,16 +50,20 @@ Nothing needs to be installed first, and no administrator password is needed. Th
 
 1. Uses Node.js 22 or newer if the computer has it. If not, it downloads a private copy into the `runtime` folder, which needs internet the first time only.
 2. Checks the app's packages, and installs them if they are missing.
-3. Starts the app and opens the control panel in your browser.
+3. Starts the app in the background, adds an OrionView icon, and opens the control panel in your browser.
 4. If the computer has no LibreOffice, downloads a private copy into the `libreoffice` folder for PowerPoint files (about 375 MB on Windows, 225 MB on Linux, one time only). The app can be used while this runs. If the download is interrupted, it continues the next time the app starts. On a Mac, install LibreOffice yourself.
 
-Use the same file every time to start the app. Keep its window open during the service; closing it stops the app.
+After the first time, open OrionView with its icon: on the desktop and in the Start menu on Windows, in the applications menu on Linux. There is no terminal to keep open. On a Mac, use `setup_linux.sh` every time.
+
+- **To stop the app**, choose the Quit button at the top right of the control panel. Closing the browser does not stop it.
+- **If the app folder is moved**, run the setup file again to repair the icon.
+- **If something goes wrong**, the app's messages are in `orionview.log` in the app folder.
 
 To give the app to someone, zip the whole folder including `node_modules`. If you leave out `runtime` and `libreoffice`, the first run needs internet. If you include them, the app works offline on the same type of computer (for example, Windows to Windows). Empty `public/uploads` and `presentations` first if you do not want to share your own files.
 
 To change the default images, add or remove files in `public/backgrounds`. Use only letters, numbers, dots, hyphens and underscores in the file names.
 
-For developers: `npm install`, then `npm start`.
+For developers: `npm install`, then `npm start`, which runs the server in the terminal.
 
 Once running:
 
@@ -92,7 +96,7 @@ Updates come from the repository named in `package.json`, which must be public.
 These run on every pull request, every week, and before every release (`.github/workflows/`):
 
 - the tests (`npm test`) on Windows and Linux
-- the setup files, by really starting the app with them
+- the setup files, by really starting and quitting the app with them
 - known security problems in the packages
 - passwords and keys left in the code
 - security mistakes in the code (CodeQL; this one does not hold back a release)
@@ -108,7 +112,9 @@ The control panel and the API only work on the computer running the app, through
 ```
 setup_windows.bat       Setup and launcher for Windows
 setup_linux.sh          Setup and launcher for Linux
-run.js                  Checks packages, starts the server, opens the browser
+run.js                  Checks packages, runs the server in the background, opens the browser
+shortcut.js             Adds the OrionView icon
+orionview.log           Messages of the app, created when it runs
 runtime/                Private copy of Node.js, created only when needed
 deps.js                Checks and installs the app's packages
 updater.js             Finds, downloads and installs new versions
