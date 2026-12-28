@@ -378,12 +378,13 @@ input[type='color'] { width: 36px; height: 36px; padding: 3px; border: 1px solid
   box-shadow: inset 0 1px 0 var(--glass-shine), 0 12px 40px rgba(6, 14, 22, 0.45);
 }
 @media (prefers-reduced-transparency: reduce) { :root, :root[data-theme='light'] { --glass: var(--panel); } }
-.popover { position: fixed; inset: 60px 1rem auto auto; width: min(360px, calc(100vw - 2rem)); margin: 0; }
+.popover { position: fixed; inset: 60px 1rem auto auto; width: min(380px, calc(100vw - 2rem)); margin: 0; }
 .popover p { margin: 0.25rem 0 0.75rem; color: var(--muted); }
 .popover hr { margin: 1.125rem 0; border: 0; border-top: 1px solid var(--line); }
 .popover #obsDetails { margin-top: 1rem; }
 .popover #obsStatus { margin: 0.625rem 0 0; }
-.copy-row { display: flex; gap: 0.5rem; }
+.copy-row { display: grid; gap: 0.5rem; }
+.popover #obsLocalHint { margin: 0.625rem 0 0; font-size: 0.875rem; overflow-wrap: anywhere; }
 
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem; cursor: pointer; }
 .switch span { color: var(--muted); }

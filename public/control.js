@@ -132,7 +132,18 @@ setInterval(tick, 1000);
 
 // ---------- Screens ----------
 
-$('obsUrl').value = `${location.origin}/overlay.html`;
+// The network address also works from another computer. It can change, so look again each time.
+async function showObsUrl() {
+  const { address } = await fetch('/api/address').then((res) => res.json()).catch(() => ({}));
+  const url = new URL('/overlay.html', location.href);
+  $('obsLocalUrl').textContent = url.href;
+  if (address) url.hostname = address;
+  $('obsUrl').value = url.href;
+  $('obsLocalHint').hidden = !address;
+}
+showObsUrl();
+$('screensPanel').addEventListener('beforetoggle', (e) => { if (e.newState === 'open') showObsUrl(); });
+
 $('obsToggle').addEventListener('change', () => send({ action: 'SET_OBS', enabled: $('obsToggle').checked }));
 
 $('openDisplayBtn').addEventListener('click', () => {

@@ -11,7 +11,7 @@ A local web app for displaying Bible verses, song lyrics and PowerPoint slides d
 - **Backgrounds** — choose one of the default images in `public/backgrounds`, upload your own images or videos (saved in `public/uploads`), or set a plain background colour. The text box colour can be changed too.
 - **Display window** — `/display` is a full-screen page for a projector or second screen. Double-click it to enter or leave full screen.
 - **About** — the button at the top right shows the version, the developer and company contacts, and how to donate.
-- **OBS (optional)** — choose the screen button at the top of the control panel and turn on "Show in OBS", then add `overlay.html` as an OBS Browser Source. It is off by default and the choice is saved in `settings.json`. OBS only displays; it cannot control the app.
+- **OBS (optional)** — choose the screen button at the top of the control panel and turn on "Show in OBS", then copy the address shown there into an OBS Browser Source. It uses this computer's network address, so OBS can also be on another computer on the same network. It is off by default and the choice is saved in `settings.json`. OBS only displays; it cannot control the app.
 
 ## Using the control panel
 
@@ -142,6 +142,7 @@ books.json              English <-> Swahili book name mapping
 
 ## API overview
 
+- `GET /api/address` — this computer's network address, or `null` without a network
 - `GET /api/books` — list of Bible books (English/Swahili names)
 - `GET /api/bible?book=&chapter=&verse=` — single verse (English + Swahili)
 - `GET /api/bible/chapter?book=&chapter=` — full chapter

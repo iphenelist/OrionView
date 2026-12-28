@@ -145,6 +145,12 @@ test('other devices can open the display but not the control panel', { skip: !la
   }
 });
 
+test('the address shown for OBS opens the overlay', async () => {
+  const { address } = (await request('/api/address')).json();
+  assert.equal(address === null, !lanAddress);
+  if (address) assert.equal((await request('/overlay.html', { host: address, headers: { Host: `${address}:${port}` } })).status, 200);
+});
+
 test('files outside the public folder cannot be read or deleted', async () => {
   for (const url of ['/../package.json', '/..%2fpackage.json', '/uploads/..%2f..%2fpackage.json', '/presentations/..%2f..%2fpackage.json/slides.svg']) {
     assert.doesNotMatch((await request(url)).text, /"orionview"/, url);

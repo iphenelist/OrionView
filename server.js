@@ -1,5 +1,7 @@
 const express = require('express');
 const http = require('http');
+const os = require('os');
+const dgram = require('dgram');
 const path = require('path');
 const fs = require('fs');
 const Database = require('better-sqlite3');
@@ -276,6 +278,26 @@ app.post('/api/update', async (req, res) => {
   res.json({ ok: true });
   setTimeout(() => process.exit(updater.RESTART_CODE), 500); // run.js installs it and starts the app again
 });
+
+// ---------- Network address ----------
+
+// The address of this computer on the network, or null when it has none.
+// A computer can have several (virtual machines, Docker), so ask the system which one it uses to
+// reach other computers. Connecting a UDP socket only looks up the route: nothing is sent.
+function networkAddress() {
+  return new Promise((resolve) => {
+    const socket = dgram.createSocket('udp4');
+    // Without internet there may be no such route, so take the first real network
+    const first = () => Object.values(os.networkInterfaces()).flat()
+      .find((a) => a.family === 'IPv4' && !a.internal && !a.address.startsWith('169.254.'))?.address || null;
+    socket.connect(53, '1.1.1.1', (err) => {
+      resolve(err ? first() : socket.address().address);
+      socket.close();
+    });
+  });
+}
+
+app.get('/api/address', async (req, res) => res.json({ address: await networkAddress() }));
 
 // ---------- Quit ----------
 
