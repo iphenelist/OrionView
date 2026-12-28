@@ -2,8 +2,24 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>OBS Overlay</title>
+<title>OrionView Display</title>
 <style>
+  @font-face {
+    font-family: 'Outfit';
+    src: url('/assets/outfit.woff2') format('woff2');
+    font-weight: 300 800;
+    font-display: block;
+  }
+
+  @font-face {
+    font-family: 'Bebas Neue';
+    src: url('/assets/bebas.woff2') format('woff2');
+    font-display: block;
+  }
+
+  /* 1rem is 16px on a 1920x1080 screen and scales with any other size */
+  html { font-size: min(1.4815vh, 0.8333vw); }
+
   html, body {
     margin: 0;
     padding: 0;
@@ -11,7 +27,43 @@
     height: 100%;
     background: transparent;
     overflow: hidden;
-    font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+    font-family: 'Outfit', 'Segoe UI', Arial, sans-serif;
+  }
+
+  /* Display window (projector): black instead of the transparency OBS needs */
+  html.screen,
+  html.screen body {
+    background: #000;
+    cursor: none;
+  }
+
+  /* Always on in the display window; in OBS only while text is on screen */
+  #watermark {
+    position: fixed;
+    right: 2vw;
+    bottom: 0.8vh;
+    z-index: 2;
+    text-align: right;
+    font-size: 2.1vh;
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: rgba(255, 255, 255, 0.55);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+
+  #watermark small {
+    display: block;
+    font-size: 1.3vh;
+    font-weight: 500;
+  }
+
+  html.screen #watermark,
+  #deck.visible ~ #watermark,
+  #banner.visible ~ #watermark {
+    opacity: 1;
   }
 
   #bg-layer {
@@ -25,7 +77,19 @@
     transition: opacity 0.5s ease;
   }
 
-  #bg-layer.visible {
+  #bg-video {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+
+  #bg-layer.visible,
+  #bg-video.visible {
     opacity: 1;
   }
 
@@ -42,37 +106,59 @@
     opacity: 1;
   }
 
+  /* PowerPoint: the converted file with its own player */
+  #deck {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #000;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  #deck.visible {
+    opacity: 1;
+  }
+
   #banner {
     position: fixed;
     z-index: 1;
     top: 50%;
     left: 50%;
+    box-sizing: border-box;
+    width: max-content;
     max-width: 88%;
-    max-height: 86vh;
+    max-height: 90vh;
     overflow: hidden;
-    padding: 32px 44px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, rgba(10, 15, 25, 0.72), rgba(10, 15, 25, 0.55));
-    border-left: 6px solid #f1c40f;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    padding: 3rem 4rem 2.5rem;
+    border-radius: 1rem;
+    background: rgba(13, 27, 42, 0.78);
     opacity: 0;
-    transform: translate(-50%, calc(-50% + 20px));
-    transition: opacity 0.5s ease, transform 0.5s ease;
-    backdrop-filter: blur(2px);
+    transform: translate(-50%, -50%);
+    transition: opacity 0.3s ease;
   }
 
   #banner.visible {
     opacity: 1;
-    transform: translate(-50%, -50%);
+  }
+
+  #primary,
+  #secondary {
+    white-space: pre-line;
   }
 
   #primary {
     font-size: 4rem;
-    font-weight: 700;
+    font-weight: 600;
     color: #ffffff;
-    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65), 0 0 2px rgba(0, 0, 0, 0.5);
-    line-height: 1.25;
-    margin: 0 0 14px 0;
+    text-shadow: 0 0.1em 0.3em rgba(0, 0, 0, 0.45);
+    line-height: 1.28;
+    text-wrap: pretty;
+    margin: 0 0 1.75rem 0;
   }
 
   #secondary {
@@ -91,35 +177,57 @@
   }
 
   #reference {
-    font-size: 1.3rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #c9c9c9;
-    text-align: right;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    font-family: 'Bebas Neue', 'Outfit', sans-serif;
+    font-size: 2.4rem;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    color: #8fb6de;
     margin: 0;
+  }
+
+  /* Lyrics are centred, scripture reads from the left */
+  #banner.song { text-align: center; }
+
+  @media (prefers-reduced-motion: reduce) {
+    #bg-layer, #bg-video, #bg-tint, #deck, #banner, #watermark { transition: none; }
   }
 </style>
 </head>
 <body>
   <div id="bg-layer"></div>
+  <video id="bg-video" muted loop playsinline autoplay></video>
   <div id="bg-tint"></div>
+  <iframe id="deck" title="Presentation" tabindex="-1" scrolling="no"></iframe>
   <div id="banner">
     <p id="primary"></p>
     <p id="secondary"></p>
     <p id="reference"></p>
   </div>
+  <div id="watermark" aria-hidden="true">OrionView<small>&copy; 2026 Orion Digital Tz</small></div>
 
   <script>
     const banner = document.getElementById('banner');
     const bgLayer = document.getElementById('bg-layer');
+    const bgVideo = document.getElementById('bg-video');
     const bgTint = document.getElementById('bg-tint');
     const primaryEl = document.getElementById('primary');
     const secondaryEl = document.getElementById('secondary');
     const referenceEl = document.getElementById('reference');
 
+    // This page only displays: it never sends anything to the server.
+    // ?monitor is the small live monitor inside the control panel.
+    const isMonitor = new URLSearchParams(location.search).has('monitor');
+    const isScreen = isMonitor || location.pathname === '/display';
+    document.documentElement.classList.toggle('screen', isScreen);
+    if (isScreen) {
+      document.addEventListener('dblclick', () => {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen().catch(() => {});
+      });
+    }
+
     function connect() {
-      const ws = new WebSocket(`ws://${location.host}`);
+      const ws = new WebSocket(`ws://${location.host}/?role=${isMonitor ? 'monitor' : isScreen ? 'display' : 'obs'}`);
 
       ws.addEventListener('message', (event) => {
         let data;
@@ -139,16 +247,146 @@
     }
 
     function scaleForLength(len) {
-      if (len > 480) return 0.4;
-      if (len > 360) return 0.5;
-      if (len > 260) return 0.62;
-      if (len > 180) return 0.75;
-      if (len > 110) return 0.88;
+      if (len > 480) return 0.6;
+      if (len > 360) return 0.68;
+      if (len > 260) return 0.76;
+      if (len > 180) return 0.85;
+      if (len > 110) return 0.93;
       return 1;
     }
 
+    // Start from the length-based size, then shrink until the whole text fits on screen.
+    function fitText() {
+      let scale = scaleForLength(primaryEl.textContent.length + secondaryEl.textContent.length);
+      const apply = () => {
+        primaryEl.style.fontSize = `${4.75 * scale}rem`;
+        secondaryEl.style.fontSize = `${2.6 * scale}rem`;
+      };
+      apply();
+      const overflows = () =>
+        banner.scrollHeight > banner.clientHeight || banner.scrollWidth > banner.clientWidth;
+      while (overflows() && scale > 0.2) {
+        scale -= 0.03;
+        apply();
+      }
+    }
+    window.addEventListener('resize', fitText);
+    document.fonts.ready.then(fitText);
+
+    const VIDEO_EXT_RE = /\.(mp4|webm|mov|m4v)$/i;
+
+    function setBackground(url, color) {
+      const isVideo = !color && !!url && VIDEO_EXT_RE.test(url);
+      const isImage = !color && !!url && !isVideo;
+
+      bgLayer.style.backgroundColor = color || '';
+      bgLayer.style.backgroundImage = isImage ? `url("${url}")` : '';
+      bgLayer.classList.toggle('visible', !!color || isImage);
+
+      if (isVideo) {
+        if (bgVideo.getAttribute('src') !== url) bgVideo.src = url;
+        bgVideo.play().catch(() => {});
+      } else if (bgVideo.hasAttribute('src')) {
+        bgVideo.pause();
+        bgVideo.removeAttribute('src');
+        bgVideo.load();
+      }
+      bgVideo.classList.toggle('visible', isVideo);
+
+      bgTint.classList.toggle('visible', isVideo || isImage);
+    }
+
+    function hexToRgba(hex, alpha) {
+      const n = parseInt(hex.replace('#', ''), 16);
+      return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+    }
+
+    function setBannerColor(color) {
+      banner.style.background = color
+        ? `linear-gradient(135deg, ${hexToRgba(color, 0.78)}, ${hexToRgba(color, 0.6)})`
+        : '';
+    }
+
+    // ---------- PowerPoint ----------
+    //
+    // The server always says exactly which slide and how many clicks into it: { id, slide, step }.
+    // One step forward plays the animation; anything else jumps there, so a screen that
+    // connects late still ends up in the right place.
+
+    const deck = document.getElementById('deck');
+    let deckId = null;
+    let player = null; // the presentation's own window, once it has loaded
+    let deckAt = null; // what the player shows now
+    let deckTarget = null;
+
+    function showDeck(target) {
+      deckTarget = target;
+      if (deckId !== target.id) {
+        deckId = target.id;
+        player = null;
+        deck.classList.remove('visible');
+        deck.src = `/presentations/${target.id}/slides.svg`;
+      } else if (player) {
+        moveDeck();
+      }
+    }
+
+    function hideDeck() {
+      deckTarget = null;
+      deck.classList.remove('visible');
+    }
+
+    deck.addEventListener('load', () => {
+      const win = deck.contentWindow;
+      if (!deckId || !win.aSlideShow) return;
+      player = win;
+      deckAt = { slide: 0, step: 0 };
+      // Never show an error box on the projector
+      win.alert = (message) => console.error(message);
+      // Only the operator changes slides: switch off slides that advance by timer
+      win.SlideShow.prototype.notifyAnimationsEnd = () => {};
+      win.clearTimeout(win.aSlideShow.automaticAdvanceTimeout);
+      win.aSlideShow.automaticAdvanceTimeout = null;
+      if (deckTarget) moveDeck();
+    });
+
+    function moveDeck() {
+      const { slide, step } = deckTarget;
+      const show = player.aSlideShow;
+      if (slide !== deckAt.slide || step !== deckAt.step) {
+        if (show.isTransitionPlaying()) show.skipTransition();
+        if (show.isAnyEffectPlaying()) show.skipAllPlayingEffects();
+
+        let arrived = false;
+        if (slide === deckAt.slide && step === deckAt.step + 1) {
+          show.nextEffect();
+          arrived = show.nCurrentEffect === step;
+        } else if (slide === deckAt.slide + 1 && step === 0) {
+          show.displaySlide(slide, false);
+          arrived = true;
+        }
+        if (!arrived) {
+          show.displaySlide(slide, true);
+          for (let i = 0; i < step; i++) show.skipNextEffect();
+        }
+        deckAt = { slide, step };
+      }
+      deck.classList.add('visible');
+    }
+
+    let version = null;
+
     function handleMessage(data) {
-      if (data.action === 'SHOW') {
+      if (data.action === 'VERSION') {
+        if (version && version !== data.version) location.reload(); // OrionView was updated
+        version = data.version;
+        return;
+      }
+      if (data.action === 'SHOW' && data.slides) {
+        banner.classList.remove('visible');
+        showDeck(data.slides);
+      } else if (data.action === 'SHOW') {
+        hideDeck();
         const primary = data.primary || '';
         const secondary = data.secondary || '';
 
@@ -159,23 +397,17 @@
         secondaryEl.classList.toggle('hidden', !secondary);
         referenceEl.classList.toggle('hidden', !data.reference);
 
-        const scale = scaleForLength(primary.length + secondary.length);
-        primaryEl.style.fontSize = `${4 * scale}rem`;
-        secondaryEl.style.fontSize = `${2.6 * scale}rem`;
+        banner.classList.toggle('song', data.item?.type === 'song');
+        fitText();
 
         banner.classList.add('visible');
       } else if (data.action === 'HIDE') {
         banner.classList.remove('visible');
+        hideDeck();
       } else if (data.action === 'SET_BG') {
-        if (data.url) {
-          bgLayer.style.backgroundImage = `url(${data.url})`;
-          bgLayer.classList.add('visible');
-          bgTint.classList.add('visible');
-        } else {
-          bgLayer.classList.remove('visible');
-          bgTint.classList.remove('visible');
-          bgLayer.style.backgroundImage = '';
-        }
+        setBackground(data.url, data.color);
+      } else if (data.action === 'SET_BANNER_COLOR') {
+        setBannerColor(data.color);
       }
     }
 

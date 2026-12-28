@@ -2,18 +2,18 @@ const express = require('express');
 const http = require('http');
 const path = require('path');
 const fs = require('fs');
-const { execFile } = require('child_process');
-const { promisify } = require('util');
 const Database = require('better-sqlite3');
 const { WebSocketServer } = require('ws');
 const multer = require('multer');
-
-const execFileAsync = promisify(execFile);
+const presentationRoutes = require('./presentations');
+const { ensureLibreOffice } = require('./libreoffice');
+const updater = require('./updater');
 
 const app = express();
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
 
+const DEFAULT_BG_DIR = path.join(__dirname, 'public', 'backgrounds'); // come with the app, cannot be deleted from it
 const UPLOADS_DIR = path.join(__dirname, 'public', 'uploads');
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
@@ -32,25 +32,7 @@ const upload = multer({
 
 const BG_EXT_RE = /\.(png|jpe?g|gif|webp|mp4|webm|mov|m4v)$/i;
 
-const PPT_STAGING_DIR = path.join(UPLOADS_DIR, 'ppt-staging');
-const PRESENTATIONS_DIR = path.join(__dirname, 'public', 'presentations');
-fs.mkdirSync(PPT_STAGING_DIR, { recursive: true });
-fs.mkdirSync(PRESENTATIONS_DIR, { recursive: true });
-
-const pptUpload = multer({
-  storage: multer.diskStorage({
-    destination: PPT_STAGING_DIR,
-    filename: (req, file, cb) => {
-      cb(null, `ppt-${Date.now()}${path.extname(file.originalname)}`);
-    },
-  }),
-  limits: { fileSize: 200 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => {
-    cb(null, /\.(pptx?|odp)$/i.test(file.originalname));
-  },
-});
-
-const db = new Database(path.join(__dirname, 'bible.sqlite'), { readonly: true });
+const db = new Database(path.join(__dirname, 'bibles.sqlite'), { readonly: true });
 
 const EN_DIR = path.join(__dirname, 'songs', 'en');
 const SW_DIR = path.join(__dirname, 'songs', 'sw');
@@ -59,58 +41,170 @@ const BOOKS = JSON.parse(fs.readFileSync(path.join(__dirname, 'books.json'), 'ut
 const SWAHILI_TO_ENGLISH = new Map(
   BOOKS.map((b) => [b.swahili.toLowerCase(), b.english])
 );
-const ENGLISH_TO_SWAHILI = new Map(
-  BOOKS.map((b) => [b.english.toLowerCase(), b.swahili])
-);
+
+// ---------- Access ----------
+//
+// Only this computer may control the app. Other devices can open the display pages, nothing else.
+
+const LOOPBACK_RE = /^(::1|(::ffff:)?127\.\d+\.\d+\.\d+)$/;
+const LOCAL_HOST_RE = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+const PUBLIC_PATH_RE = /^\/(display|overlay\.html|(uploads|backgrounds)\/[\w.-]+|assets\/[\w-]+\.(woff2|png)|presentations\/ppt-\d+\/slides\.svg)$/;
+
+function isLocalControl(req) {
+  const { host = '', origin } = req.headers;
+  return (
+    LOOPBACK_RE.test(req.socket.remoteAddress || '') &&
+    LOCAL_HOST_RE.test(host) &&
+    // Stops other websites open in the operator's browser from sending commands
+    (!origin || origin === `http://${host}`)
+  );
+}
+
+app.use((req, res, next) => {
+  const isPublic = (req.method === 'GET' || req.method === 'HEAD') && PUBLIC_PATH_RE.test(req.path);
+  if (isPublic || isLocalControl(req)) return next();
+  res.status(403).send('The control panel can only be opened on the computer running the app, at http://localhost');
+});
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// ---------- WebSocket broadcast ----------
+// Full-screen display for a projector or second monitor. Same page as the OBS overlay, on black.
+app.get('/display', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'overlay.html'));
+});
+
+// ---------- Settings ----------
+
+const SETTINGS_PATH = path.join(__dirname, 'settings.json');
+
+function loadSettings() {
+  try {
+    return { obsEnabled: JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf8')).obsEnabled === true };
+  } catch {
+    return { obsEnabled: false };
+  }
+}
+
+const settings = loadSettings();
+
+// ---------- WebSocket ----------
+//
+// Each client connects with ?role=
+//   control  the control panel, the only role whose messages are accepted
+//   display  the display window, receives only
+//   monitor  the live monitor inside the control panel, a display that is not counted as a screen
+//   obs      the OBS overlay, receives only, and only while OBS is switched on
 
 let lastBgImage = null;
 let lastBgColor = null;
 let lastBannerColor = null;
+let liveSince = null; // when the screen went from empty to showing something
+let lastShow = null; // SHOW payload currently on screen, replayed when a screen (re)connects
+
+function sendTo(ws, payload) {
+  if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(payload));
+}
 
 function broadcast(payload) {
-  const data = JSON.stringify(payload);
-  wss.clients.forEach((client) => {
-    if (client.readyState === client.OPEN) client.send(data);
+  wss.clients.forEach((ws) => {
+    if (ws.role === 'display' || ws.role === 'monitor' || (ws.role === 'obs' && settings.obsEnabled)) sendTo(ws, payload);
   });
 }
 
-wss.on('connection', (ws) => {
-  if (lastBgColor !== null) {
-    ws.send(JSON.stringify({ action: 'SET_BG', color: lastBgColor }));
-  } else if (lastBgImage !== null) {
-    ws.send(JSON.stringify({ action: 'SET_BG', url: lastBgImage }));
+// Bring one screen fully up to date (or blank it, for OBS while switched off).
+function sendState(ws) {
+  sendTo(ws, { action: 'VERSION', version: updater.version }); // screens reload themselves after an update
+  if (ws.role === 'obs' && !settings.obsEnabled) {
+    sendTo(ws, { action: 'HIDE' });
+    sendTo(ws, { action: 'SET_BG', url: null });
+    return;
   }
-  if (lastBannerColor !== null) {
-    ws.send(JSON.stringify({ action: 'SET_BANNER_COLOR', color: lastBannerColor }));
+  sendTo(ws, lastBgColor ? { action: 'SET_BG', color: lastBgColor } : { action: 'SET_BG', url: lastBgImage });
+  sendTo(ws, { action: 'SET_BANNER_COLOR', color: lastBannerColor });
+  sendTo(ws, lastShow || { action: 'HIDE' });
+}
+
+function sendStatus() {
+  liveSince = lastShow ? liveSince || Date.now() : null;
+  const clients = [...wss.clients].filter((ws) => ws.readyState === ws.OPEN);
+  const count = (role) => clients.filter((ws) => ws.role === role).length;
+  const status = {
+    action: 'STATUS',
+    version: updater.version,
+    obsEnabled: settings.obsEnabled,
+    obsCount: count('obs'),
+    displayCount: count('display'),
+    live: lastShow,
+    liveSince,
+    bgUrl: lastBgImage,
+    bgColor: lastBgColor,
+    bannerColor: lastBannerColor,
+  };
+  clients.filter((ws) => ws.role === 'control').forEach((ws) => sendTo(ws, status));
+}
+
+function setObsEnabled(enabled) {
+  settings.obsEnabled = enabled;
+  try {
+    fs.writeFileSync(SETTINGS_PATH, JSON.stringify(settings, null, 2));
+  } catch (err) {
+    console.error('Could not save settings:', err.message);
   }
+  wss.clients.forEach((ws) => {
+    if (ws.role === 'obs') sendState(ws);
+  });
+  sendStatus();
+}
+
+wss.on('connection', (ws, req) => {
+  const role = new URLSearchParams(req.url.split('?')[1]).get('role');
+  ws.role = ['control', 'display', 'monitor'].includes(role) ? role : 'obs';
+
+  ws.on('error', (err) => console.error('WebSocket error:', err.message));
+  if (ws.role === 'control' && !isLocalControl(req)) {
+    ws.role = 'blocked';
+    ws.close(1008, 'Control is only allowed on this computer');
+    return;
+  }
+  ws.on('close', sendStatus);
+
+  if (ws.role !== 'control') sendState(ws);
+  sendStatus();
 
   ws.on('message', (raw) => {
+    if (ws.role !== 'control') return;
+
     let payload;
     try {
       payload = JSON.parse(raw.toString());
     } catch {
       return;
     }
-    if (payload.action === 'SET_BG') {
-      if (payload.color) {
-        lastBgColor = payload.color;
-        lastBgImage = null;
-      } else if (payload.url) {
-        lastBgImage = payload.url;
-        lastBgColor = null;
-      } else {
-        lastBgImage = null;
-        lastBgColor = null;
-      }
-    } else if (payload.action === 'SET_BANNER_COLOR') {
-      lastBannerColor = payload.color || null;
+    if (!payload) return;
+
+    switch (payload.action) {
+      case 'SET_OBS':
+        setObsEnabled(payload.enabled === true);
+        return;
+      case 'SET_BG':
+        lastBgColor = payload.color || null;
+        lastBgImage = lastBgColor ? null : payload.url || null;
+        break;
+      case 'SET_BANNER_COLOR':
+        lastBannerColor = payload.color || null;
+        break;
+      case 'SHOW':
+        lastShow = payload;
+        break;
+      case 'HIDE':
+        lastShow = null;
+        break;
+      default:
+        return;
     }
     broadcast(payload);
+    sendStatus();
   });
 });
 
@@ -121,13 +215,16 @@ app.post('/api/upload-bg', upload.single('image'), (req, res) => {
   res.json({ url: `/uploads/${req.file.filename}` });
 });
 
+function listBackgrounds(dir) {
+  return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => BG_EXT_RE.test(f)).sort() : [];
+}
+
+// The user's own uploads first, newest at the top, then the default images
 app.get('/api/backgrounds', (req, res) => {
-  const files = fs
-    .readdirSync(UPLOADS_DIR)
-    .filter((f) => BG_EXT_RE.test(f))
-    .sort()
-    .reverse();
-  res.json(files.map((f) => `/uploads/${f}`));
+  res.json([
+    ...listBackgrounds(UPLOADS_DIR).reverse().map((f) => `/uploads/${f}`),
+    ...listBackgrounds(DEFAULT_BG_DIR).map((f) => `/backgrounds/${f}`),
+  ]);
 });
 
 app.delete('/api/backgrounds/:filename', (req, res) => {
@@ -147,126 +244,40 @@ app.delete('/api/backgrounds/:filename', (req, res) => {
   if (lastBgImage === deletedUrl) {
     lastBgImage = null;
     broadcast({ action: 'SET_BG', url: null });
+    sendStatus();
   }
 
   res.json({ ok: true });
 });
 
-// ---------- Presentations (PPT/PPTX -> slide images) ----------
+// ---------- Presentations ----------
 
-function presentationMetaPath(id) {
-  return path.join(PRESENTATIONS_DIR, id, 'meta.json');
-}
+app.use(presentationRoutes((id) => {
+  if (lastShow?.slides?.id !== id) return;
+  lastShow = null;
+  broadcast({ action: 'HIDE' });
+  sendStatus();
+}));
 
-function listSlideFiles(id) {
-  const dir = path.join(PRESENTATIONS_DIR, id);
-  return fs
-    .readdirSync(dir)
-    .filter((f) => /^slide-\d+\.png$/.test(f))
-    .sort((a, b) => {
-      const numA = parseInt(a.match(/\d+/)[0], 10);
-      const numB = parseInt(b.match(/\d+/)[0], 10);
-      return numA - numB;
-    });
-}
+// ---------- Updates ----------
 
-app.post('/api/presentations', pptUpload.single('file'), async (req, res) => {
-  if (!req.file) {
-    return res.status(400).json({ error: 'No presentation file uploaded (.ppt, .pptx, .odp)' });
-  }
+app.get('/api/update', (req, res) => res.json(updater.getStatus()));
+app.post('/api/update/check', async (req, res) => res.json(await updater.checkForUpdate()));
 
-  const id = path.basename(req.file.filename, path.extname(req.file.filename));
-  const outputDir = path.join(PRESENTATIONS_DIR, id);
-  fs.mkdirSync(outputDir, { recursive: true });
-
+app.post('/api/update', async (req, res) => {
+  const busy = () => lastShow && res.status(409).json({ error: 'Something is on the screen. Clear the screen, then update.' });
+  if (busy()) return;
   try {
-    await execFileAsync('soffice', [
-      '--headless',
-      '--convert-to', 'pdf',
-      '--outdir', outputDir,
-      req.file.path,
-    ]);
-
-    const pdfPath = path.join(outputDir, `${id}.pdf`);
-    if (!fs.existsSync(pdfPath)) {
-      throw new Error('PDF conversion did not produce output');
-    }
-
-    await execFileAsync('pdftoppm', ['-png', '-r', '100', pdfPath, path.join(outputDir, 'slide')]);
-
-    fs.unlinkSync(pdfPath);
-    fs.unlinkSync(req.file.path);
-
-    const slideFiles = listSlideFiles(id);
-    if (!slideFiles.length) {
-      throw new Error('No slides were produced');
-    }
-
-    const meta = { name: req.file.originalname, slideCount: slideFiles.length };
-    fs.writeFileSync(presentationMetaPath(id), JSON.stringify(meta));
-
-    res.json({
-      id,
-      name: meta.name,
-      slides: slideFiles.map((f) => `/presentations/${id}/${f}`),
-    });
+    await updater.prepareUpdate();
   } catch (err) {
-    fs.rmSync(outputDir, { recursive: true, force: true });
-    fs.rmSync(req.file.path, { force: true });
-    console.error('Presentation conversion failed:', err.message);
-    res.status(500).json({ error: 'Failed to convert presentation. Is LibreOffice installed?' });
+    return res.status(500).json({ error: `The update was not installed: ${err.message}` });
   }
-});
-
-app.get('/api/presentations', (req, res) => {
-  const ids = fs.readdirSync(PRESENTATIONS_DIR).filter((f) =>
-    fs.statSync(path.join(PRESENTATIONS_DIR, f)).isDirectory()
-  );
-
-  const presentations = ids
-    .map((id) => {
-      const metaPath = presentationMetaPath(id);
-      if (!fs.existsSync(metaPath)) return null;
-      const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-      return { id, name: meta.name, slideCount: meta.slideCount };
-    })
-    .filter(Boolean)
-    .sort((a, b) => b.id.localeCompare(a.id));
-
-  res.json(presentations);
-});
-
-app.get('/api/presentations/:id', (req, res) => {
-  const id = path.basename(req.params.id);
-  const dir = path.join(PRESENTATIONS_DIR, id);
-  const metaPath = presentationMetaPath(id);
-
-  if (!fs.existsSync(metaPath)) {
-    return res.status(404).json({ error: 'Presentation not found' });
-  }
-
-  const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-  const slides = listSlideFiles(id).map((f) => `/presentations/${id}/${f}`);
-  res.json({ id, name: meta.name, slides });
-});
-
-app.delete('/api/presentations/:id', (req, res) => {
-  const id = path.basename(req.params.id);
-  const dir = path.join(PRESENTATIONS_DIR, id);
-
-  if (!fs.existsSync(dir)) {
-    return res.status(404).json({ error: 'Presentation not found' });
-  }
-
-  fs.rmSync(dir, { recursive: true, force: true });
+  if (busy()) return; // went live during the download; the update is put in place at the next start
   res.json({ ok: true });
+  setTimeout(() => process.exit(updater.RESTART_CODE), 500); // run.js installs it and starts the app again
 });
 
 // ---------- Bible API ----------
-
-function stripTags(str) {
-  return str.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-}
 
 function findBook(name) {
   if (!name) return null;
@@ -279,11 +290,11 @@ function findBook(name) {
 
   return db
     .prepare(
-      'SELECT * FROM chapters WHERE LOWER(title) = ? OR LOWER(short_title) = ? LIMIT 1'
+      'SELECT * FROM books WHERE LOWER(title) = ? OR LOWER(short_title) = ? LIMIT 1'
     )
     .get(needle, needle) ||
     db
-      .prepare('SELECT * FROM chapters WHERE LOWER(title) LIKE ? LIMIT 1')
+      .prepare('SELECT * FROM books WHERE LOWER(title) LIKE ? LIMIT 1')
       .get(`%${needle}%`);
 }
 
@@ -304,23 +315,21 @@ app.get('/api/bible', (req, res) => {
 
   const row = db
     .prepare(
-      'SELECT text FROM texts WHERE chapter_id = ? AND chapter_num = ? AND position = ?'
+      'SELECT english, swahili FROM verses WHERE book_id = ? AND chapter = ? AND verse = ?'
     )
-    .get(bookRow._id, Number(chapter), Number(verse));
+    .get(bookRow.id, Number(chapter), Number(verse));
 
   if (!row) {
     return res.status(404).json({ error: 'Verse not found' });
   }
 
-  const [englishRaw, swahiliRaw = ''] = row.text.split('<br/>');
-
   res.json({
     book: bookRow.title,
-    book_swahili: ENGLISH_TO_SWAHILI.get(bookRow.title.toLowerCase()) || bookRow.title,
+    book_swahili: bookRow.swahili,
     chapter: Number(chapter),
     verse: Number(verse),
-    english_text: stripTags(englishRaw),
-    swahili_text: stripTags(swahiliRaw),
+    english_text: row.english,
+    swahili_text: row.swahili,
   });
 });
 
@@ -337,9 +346,9 @@ app.get('/api/bible/chapter', (req, res) => {
 
   const rows = db
     .prepare(
-      'SELECT position, text FROM texts WHERE chapter_id = ? AND chapter_num = ? ORDER BY position'
+      'SELECT verse, english, swahili FROM verses WHERE book_id = ? AND chapter = ? ORDER BY verse'
     )
-    .all(bookRow._id, Number(chapter));
+    .all(bookRow.id, Number(chapter));
 
   if (!rows.length) {
     return res.status(404).json({ error: 'Chapter not found' });
@@ -347,16 +356,13 @@ app.get('/api/bible/chapter', (req, res) => {
 
   res.json({
     book: bookRow.title,
-    book_swahili: ENGLISH_TO_SWAHILI.get(bookRow.title.toLowerCase()) || bookRow.title,
+    book_swahili: bookRow.swahili,
     chapter: Number(chapter),
-    verses: rows.map((row) => {
-      const [englishRaw, swahiliRaw = ''] = row.text.split('<br/>');
-      return {
-        verse: row.position,
-        english_text: stripTags(englishRaw),
-        swahili_text: stripTags(swahiliRaw),
-      };
-    }),
+    verses: rows.map((row) => ({
+      verse: row.verse,
+      english_text: row.english,
+      swahili_text: row.swahili,
+    })),
   });
 });
 
@@ -373,10 +379,16 @@ function loadEnglishMeta() {
   }
 }
 
+const englishSongPath = (id) => path.join(EN_DIR, `${String(id).padStart(3, '0')}.md`);
+
 function englishSongList() {
   const songs = loadEnglishMeta();
   return Object.entries(songs)
-    .map(([id, title]) => ({ id, title: title.trim() }))
+    .map(([id, title]) => {
+      const filePath = englishSongPath(id);
+      const lyrics = fs.existsSync(filePath) ? stripHeaderBlock(fs.readFileSync(filePath, 'utf8')) : '';
+      return { id, title: title.trim(), lyrics };
+    })
     .sort((a, b) => a.title.localeCompare(b.title));
 }
 
@@ -384,20 +396,28 @@ function swahiliTitleFromFirstLine(line) {
   return line.replace(/^﻿/, '').replace(/^\d+\s*[-–]\s*/, '').trim();
 }
 
+const SW_EXT_RE = /\.(txt|md)$/;
+
+function swahiliSongPath(id) {
+  if (!/^[\w-]+$/.test(id)) return null;
+  return ['.txt', '.md'].map((ext) => path.join(SW_DIR, id + ext)).find((p) => fs.existsSync(p)) || null;
+}
+
 function swahiliSongList() {
   if (!fs.existsSync(SW_DIR)) return [];
-  const files = fs.readdirSync(SW_DIR).filter((f) => f.endsWith('.txt'));
+  const files = fs.readdirSync(SW_DIR).filter((f) => SW_EXT_RE.test(f));
   const list = [];
   for (const file of files) {
     const content = fs.readFileSync(path.join(SW_DIR, file), 'utf8');
     const firstLine = content.split('\n')[0] || '';
     const title = swahiliTitleFromFirstLine(firstLine);
     if (!title) continue;
-    list.push({ id: path.basename(file, '.txt'), title });
+    list.push({ id: file.replace(SW_EXT_RE, ''), title, lyrics: stripHeaderBlock(content) });
   }
   return list.sort((a, b) => a.title.localeCompare(b.title));
 }
 
+// Lyrics are included so the control panel can search the words inside songs
 app.get('/api/songs', (req, res) => {
   const lang = req.query.lang === 'sw' ? 'sw' : 'en';
   res.json(lang === 'sw' ? swahiliSongList() : englishSongList());
@@ -418,15 +438,15 @@ app.get('/api/songs/:id', (req, res) => {
   if (lang === 'en') {
     const meta = loadEnglishMeta();
     const title = meta[id];
-    const filePath = path.join(EN_DIR, `${String(id).padStart(3, '0')}.md`);
+    const filePath = englishSongPath(id);
     if (!title || !fs.existsSync(filePath)) {
       return res.status(404).json({ error: 'Song not found' });
     }
     const raw = fs.readFileSync(filePath, 'utf8');
     res.json({ title: title.trim(), lyrics: stripHeaderBlock(raw) });
   } else {
-    const filePath = path.join(SW_DIR, `${id}.txt`);
-    if (!fs.existsSync(filePath)) {
+    const filePath = swahiliSongPath(id);
+    if (!filePath) {
       return res.status(404).json({ error: 'Song not found' });
     }
     const raw = fs.readFileSync(filePath, 'utf8');
@@ -438,7 +458,16 @@ app.get('/api/songs/:id', (req, res) => {
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-  console.log(`OBS Bible & Songs server running at http://localhost:${PORT}`);
+  console.log(`OrionView server running at http://localhost:${PORT}`);
   console.log(`Control panel:  http://localhost:${PORT}/control.html`);
-  console.log(`Overlay (OBS):  http://localhost:${PORT}/overlay.html`);
+  console.log(`Display window: http://localhost:${PORT}/display`);
+  console.log(`OBS (optional): http://localhost:${PORT}/overlay.html`);
 });
+
+// Started by run.js, so by the setup files
+if (process.send) {
+  process.on('disconnect', () => process.exit()); // run.js was closed
+  ensureLibreOffice();
+  updater.checkForUpdate();
+  setInterval(updater.checkForUpdate, 6 * 60 * 60 * 1000);
+}

@@ -1,0 +1,18 @@
+# Downloaded for this computer
+node_modules/
+runtime/
+runtime.tmp/
+libreoffice/
+libreoffice.tmp/
+
+# The user's own files
+settings.json
+public/uploads/
+presentations/
+
+# Updates
+update/
+previous-version/
+
+# Original Bible file, not used by the app
+bible.sqlite

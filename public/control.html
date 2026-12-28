@@ -1,1333 +1,216 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Control Panel</title>
-<style>
-  :root {
-    color-scheme: dark;
-    --bg-page: #14161c;
-    --bg-topbar: #1a1c23;
-    --border: #2c3038;
-    --text: #e8e8ec;
-    --text-muted: #9aa0aa;
-    --panel-bg: #1e2129;
-    --panel-header-bg: #191b21;
-    --input-bg: #0f1116;
-    --input-border: #383d47;
-    --card-bg: #0f1116;
-    --hover-bg: #262a33;
-    --selected-bg: #2b2f38;
-    --selected-bg-accent: #262a1a;
-    --muted-text-2: #666;
-    --accent: #f1c40f;
-    --accent-hover: #f7d341;
-    --accent-text: #14161c;
-    --success: #2ecc71;
-    --success-hover: #45db85;
-    --success-text: #0e1a12;
-    --danger: #e74c3c;
-    --danger-hover: #f2604f;
-  }
-
-  :root[data-theme="light"] {
-    color-scheme: light;
-    --bg-page: #f4f5f7;
-    --bg-topbar: #ffffff;
-    --border: #dcdfe4;
-    --text: #1b1d22;
-    --text-muted: #6b7280;
-    --panel-bg: #ffffff;
-    --panel-header-bg: #f0f1f3;
-    --input-bg: #ffffff;
-    --input-border: #ccd0d6;
-    --card-bg: #f7f8fa;
-    --hover-bg: #eef0f3;
-    --selected-bg: #fdf3d3;
-    --selected-bg-accent: #fdf3d3;
-    --muted-text-2: #9aa0aa;
-  }
-
-  * { box-sizing: border-box; }
-
-  body {
-    margin: 0;
-    font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-    background: var(--bg-page);
-    color: var(--text);
-  }
-
-  /* ---------- Top bar ---------- */
-
-  .topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 18px;
-    background: var(--bg-topbar);
-    border-bottom: 1px solid var(--border);
-  }
-
-  .topbar-right {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-  }
-
-  .topbar h1 {
-    font-size: 1.05rem;
-    margin: 0;
-    font-weight: 600;
-    color: var(--text);
-  }
-
-  .theme-toggle {
-    background: var(--input-bg);
-    color: var(--text);
-    border: 1px solid var(--input-border);
-    padding: 6px 12px;
-    font-size: 0.8rem;
-  }
-
-  .theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
-
-  .status {
-    font-size: 0.8rem;
-    color: var(--text-muted);
-  }
-
-  .status.connected { color: var(--success); }
-  .status.disconnected { color: var(--danger); }
-
-  /* ---------- Layout ---------- */
-
-  .layout {
-    display: grid;
-    grid-template-columns: 280px 1fr 340px;
-    gap: 14px;
-    padding: 14px;
-    align-items: start;
-  }
-
-  @media (max-width: 1100px) {
-    .layout { grid-template-columns: 1fr; }
-  }
-
-  .panel {
-    background: var(--panel-bg);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  .panel-header {
-    padding: 10px 14px;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-    background: var(--panel-header-bg);
-    border-bottom: 1px solid var(--border);
-  }
-
-  .panel-body {
-    padding: 12px 14px;
-  }
-
-  /* ---------- Schedule ---------- */
-
-  .schedule-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    max-height: 220px;
-    overflow-y: auto;
-  }
-
-  .schedule-list li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    padding: 7px 8px;
-    border-radius: 6px;
-    font-size: 0.85rem;
-    cursor: pointer;
-    margin-bottom: 4px;
-  }
-
-  .schedule-list li:hover { background: var(--hover-bg); }
-  .schedule-list li.selected { background: var(--selected-bg); border: 1px solid var(--accent); }
-
-  .schedule-list .remove-btn {
-    background: none;
-    border: none;
-    color: var(--text-muted);
-    cursor: pointer;
-    font-size: 0.9rem;
-    padding: 0 4px;
-  }
-
-  .schedule-list .remove-btn:hover { color: var(--danger); }
-
-  .schedule-empty {
-    font-size: 0.8rem;
-    color: var(--muted-text-2);
-    padding: 6px 2px;
-  }
-
-  .add-to-schedule {
-    width: 100%;
-    margin-top: 8px;
-  }
-
-  /* ---------- Library tabs ---------- */
-
-  .tabs {
-    display: flex;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .tabs button {
-    flex: 1;
-    background: none;
-    border: none;
-    color: var(--text-muted);
-    padding: 9px 6px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    cursor: pointer;
-    border-bottom: 2px solid transparent;
-  }
-
-  .tabs button.active {
-    color: var(--accent);
-    border-bottom-color: var(--accent);
-  }
-
-  .tab-content { display: none; padding: 12px 14px; }
-  .tab-content.active { display: block; }
-
-  label {
-    display: block;
-    font-size: 0.75rem;
-    color: var(--text-muted);
-    margin-bottom: 4px;
-  }
-
-  input, select {
-    width: 100%;
-    padding: 7px 9px;
-    border-radius: 6px;
-    border: 1px solid var(--input-border);
-    background: var(--input-bg);
-    color: var(--text);
-    font-size: 0.9rem;
-    margin-bottom: 10px;
-  }
-
-  .row { display: flex; gap: 8px; align-items: center; }
-  .row > div { flex: 1; }
-
-  input[type="color"] {
-    width: 44px;
-    height: 38px;
-    padding: 2px;
-    flex: none;
-    margin-bottom: 0;
-    cursor: pointer;
-  }
-
-  .color-row { margin-top: 10px; }
-
-  button {
-    cursor: pointer;
-    border: none;
-    border-radius: 6px;
-    padding: 9px 14px;
-    font-size: 0.88rem;
-    font-weight: 600;
-  }
-
-  .btn-primary { background: var(--accent); color: var(--accent-text); }
-  .btn-primary:hover { background: var(--accent-hover); }
-
-  .btn-nav {
-    background: var(--input-bg);
-    color: var(--text);
-    border: 1px solid var(--input-border);
-  }
-  .btn-nav:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-
-  .btn-go-live {
-    background: var(--success);
-    color: var(--success-text);
-    width: 100%;
-    padding: 14px;
-    font-size: 1rem;
-  }
-  .btn-go-live:hover { background: var(--success-hover); }
-
-  .btn-black {
-    background: var(--danger);
-    color: #ffffff;
-    width: 100%;
-    padding: 14px;
-    font-size: 1rem;
-    margin-top: 8px;
-  }
-  .btn-black:hover { background: var(--danger-hover); }
-
-  .song-list {
-    list-style: none;
-    margin: 8px 0 0 0;
-    padding: 0;
-    max-height: 260px;
-    overflow-y: auto;
-    border-top: 1px solid var(--border);
-  }
-
-  .song-list li {
-    padding: 7px 4px;
-    font-size: 0.85rem;
-    cursor: pointer;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .song-list li:hover { color: var(--accent); }
-  .song-list li.active { color: var(--accent); font-weight: 600; }
-
-  .ppt-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-  }
-
-  .ppt-item .remove-btn {
-    background: none;
-    border: none;
-    color: var(--text-muted);
-    cursor: pointer;
-    font-size: 0.9rem;
-    padding: 0 4px;
-  }
-
-  .ppt-item .remove-btn:hover { color: var(--danger); }
-
-  .slide-thumb {
-    width: 100%;
-    border-radius: 6px;
-    display: block;
-    margin-bottom: 4px;
-  }
-
-  /* ---------- Preview column ---------- */
-
-  .preview-title {
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: var(--accent);
-    margin-bottom: 10px;
-  }
-
-  .slide-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    max-height: calc(100vh - 190px);
-    overflow-y: auto;
-    padding-right: 4px;
-  }
-
-  .slide-card {
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 12px;
-    cursor: pointer;
-    transition: border-color 0.15s ease, background 0.15s ease;
-  }
-
-  .slide-card:hover { border-color: var(--accent); }
-
-  .slide-card.selected {
-    border-color: var(--accent);
-    background: var(--selected-bg-accent);
-  }
-
-  .slide-label {
-    font-size: 0.68rem;
-    color: var(--muted-text-2);
-    text-transform: uppercase;
-    margin-bottom: 4px;
-  }
-
-  .slide-primary {
-    font-weight: 600;
-    white-space: pre-line;
-    font-size: 0.92rem;
-    margin-bottom: 4px;
-  }
-
-  .slide-secondary {
-    color: var(--accent);
-    font-style: italic;
-    font-size: 0.85rem;
-    white-space: pre-line;
-  }
-
-  .empty-state {
-    color: var(--muted-text-2);
-    font-size: 0.85rem;
-    text-align: center;
-    padding: 30px 10px;
-  }
-
-  /* ---------- Live monitor ---------- */
-
-  .live-monitor {
-    position: relative;
-    aspect-ratio: 16 / 9;
-    border-radius: 6px;
-    overflow: hidden;
-    background: #05060a;
-    background-size: cover;
-    background-position: center;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .live-monitor .monitor-video {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: none;
-  }
-
-  .live-monitor .monitor-video.visible {
-    display: block;
-  }
-
-  .live-monitor .tint {
-    position: absolute;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.55);
-    opacity: 0;
-  }
-
-  .live-monitor.has-bg .tint { opacity: 1; }
-
-  .live-monitor .card {
-    position: relative;
-    z-index: 1;
-    max-width: 86%;
-    padding: 10px 14px;
-    border-radius: 6px;
-    background: linear-gradient(135deg, rgba(10, 15, 25, 0.72), rgba(10, 15, 25, 0.55));
-    border-left: 3px solid #f1c40f;
-    display: none;
-  }
-
-  .live-monitor .card.visible { display: block; }
-
-  .live-monitor .primary {
-    color: #fff;
-    font-weight: 700;
-    font-size: 0.82rem;
-    line-height: 1.3;
-    margin: 0 0 4px 0;
-  }
-
-  .live-monitor .secondary {
-    color: #f1c40f;
-    font-style: italic;
-    font-weight: 600;
-    font-size: 0.68rem;
-    line-height: 1.3;
-    margin: 0 0 4px 0;
-  }
-
-  .live-monitor .reference {
-    color: #c9c9c9;
-    font-size: 0.55rem;
-    text-transform: uppercase;
-    text-align: right;
-    margin: 0;
-  }
-
-  .bg-gallery {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-    margin-top: 10px;
-    max-height: 240px;
-    overflow-y: auto;
-    padding-right: 2px;
-  }
-
-  .bg-thumb {
-    position: relative;
-    aspect-ratio: 16 / 9;
-    background-size: cover;
-    background-position: center;
-    border-radius: 4px;
-    border: 2px solid transparent;
-    cursor: pointer;
-  }
-
-  .bg-thumb:hover { border-color: var(--accent); }
-  .bg-thumb.active { border-color: var(--success); }
-
-  .thumb-video {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    border-radius: 2px;
-    pointer-events: none;
-  }
-
-  .bg-delete-btn {
-    position: absolute;
-    top: -6px;
-    right: -6px;
-    width: 18px;
-    height: 18px;
-    line-height: 18px;
-    padding: 0;
-    border-radius: 50%;
-    background: var(--danger);
-    color: #fff;
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-align: center;
-  }
-
-  .bg-delete-btn:hover { background: var(--danger-hover); }
-
-  .bg-clear-thumb {
-    aspect-ratio: 16 / 9;
-    border-radius: 4px;
-    border: 2px dashed var(--input-border);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.65rem;
-    color: var(--text-muted);
-    cursor: pointer;
-  }
-
-  .bg-clear-thumb:hover { border-color: var(--danger); color: var(--danger); }
-
-  .upload-row {
-    margin-top: 10px;
-  }
-
-  .bg-status {
-    font-size: 0.75rem;
-    color: var(--text-muted);
-    margin-top: 6px;
-  }
-
-  .panel-spaced { margin-bottom: 14px; }
-  .flex-2 { flex: 2; }
-  .full-width { width: 100%; }
-</style>
+<title>OrionView Control Panel</title>
+<link rel="icon" href="/assets/favicon.png" />
+<link rel="stylesheet" href="/control.css" />
+<script>document.documentElement.dataset.theme = localStorage.getItem('ew-theme') || 'dark';</script>
 </head>
 <body>
-  <div class="topbar">
-    <h1>OBS Bible &amp; Songs — Live Control</h1>
-    <div class="topbar-right">
-      <div id="status" class="status disconnected">Connecting to overlay…</div>
-      <button type="button" class="theme-toggle" id="themeToggleBtn">☀️ Light Mode</button>
+  <svg hidden>
+    <symbol id="i-search" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5" /><path d="m13 13 4 4" /></symbol>
+    <symbol id="i-update" viewBox="0 0 20 20"><path d="M10 3v9M6 8.5l4 4 4-4M4 16.5h12" /></symbol>
+    <symbol id="i-prev" viewBox="0 0 20 20"><path d="M12.5 4.5 7 10l5.5 5.5" /></symbol>
+    <symbol id="i-next" viewBox="0 0 20 20"><path d="M7.5 4.5 13 10l-5.5 5.5" /></symbol>
+    <symbol id="i-up" viewBox="0 0 20 20"><path d="M4.5 12.5 10 7l5.5 5.5" /></symbol>
+    <symbol id="i-down" viewBox="0 0 20 20"><path d="M4.5 7.5 10 13l5.5-5.5" /></symbol>
+    <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" /></symbol>
+    <symbol id="i-close" viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15" /></symbol>
+    <symbol id="i-screen" viewBox="0 0 20 20"><path d="M2.5 4h15v9.5h-15zM10 13.5V17M6.5 17h7" /></symbol>
+    <symbol id="i-theme" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5" /><path d="M10 3.5v13a6.5 6.5 0 0 0 0-13z" fill="currentColor" /></symbol>
+    <symbol id="i-keys" viewBox="0 0 20 20"><path d="M2 5.5h16v9H2zM5 8.5h.01M8.3 8.5h.01M11.6 8.5h.01M15 8.5h.01M6 11.7h8" /></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand">
+      <img src="/assets/orion-mark.png" alt="" width="36" height="36" />
+      <h1>OrionView</h1>
+    </div>
+    <p class="connection" id="status" role="status">Connecting</p>
+    <button type="button" class="finder" id="paletteBtn" aria-haspopup="dialog">
+      <svg class="icon"><use href="#i-search" /></svg><span>Find anything</span><kbd>Ctrl K</kbd>
+    </button>
+    <div class="topbar-actions">
+      <time class="clock" id="clock"></time>
+      <button type="button" class="bar-btn update" id="updateBtn" hidden><svg class="icon"><use href="#i-update" /></svg><span>Update available</span></button>
+      <button type="button" class="bar-btn" id="screensBtn" popovertarget="screensPanel">
+        <svg class="icon"><use href="#i-screen" /></svg><span id="screensSummary">Screens</span>
+      </button>
+      <button type="button" class="bar-btn square" id="keysBtn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><svg class="icon"><use href="#i-keys" /></svg></button>
+      <button type="button" class="bar-btn square" id="themeToggleBtn"><svg class="icon"><use href="#i-theme" /></svg></button>
+    </div>
+  </header>
+
+  <main class="desk">
+    <section class="panel source" aria-label="Library">
+      <div class="segmented" role="group" aria-label="Library">
+        <button type="button" class="tab-btn" data-tab="bible" aria-pressed="true">Bible</button>
+        <button type="button" class="tab-btn" data-tab="sw" aria-pressed="false">Nyimbo</button>
+        <button type="button" class="tab-btn" data-tab="en" aria-pressed="false">Hymns</button>
+        <button type="button" class="tab-btn" data-tab="pres" aria-pressed="false">Slides</button>
+      </div>
+
+      <div class="tab-content" id="tab-bible">
+        <label class="sr-only" for="quickRef">Go to a verse</label>
+        <input id="quickRef" class="find" type="text" placeholder="Type a verse, like yoh 3 16" autocomplete="off" spellcheck="false" aria-describedby="quickHint" />
+        <p class="hint" id="quickHint" role="status"></p>
+
+        <div class="fields">
+          <div class="field wide">
+            <label for="book">Book</label>
+            <select id="book"><option value="">Loading books</option></select>
+          </div>
+          <div class="field">
+            <label for="chapter">Chapter</label>
+            <input id="chapter" type="number" min="1" inputmode="numeric" />
+          </div>
+          <div class="field">
+            <label for="verse">Verse</label>
+            <input id="verse" type="number" min="1" inputmode="numeric" />
+          </div>
+          <div class="field wide">
+            <label for="bibleVersion">Bible to display</label>
+            <select id="bibleVersion">
+              <option value="sw">Swahili (Union Version)</option>
+              <option value="en">English (King James Version)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-content songs" id="tab-sw" hidden>
+        <label class="sr-only" for="songSearchSw">Find a Swahili song</label>
+        <input id="songSearchSw" class="find" type="text" placeholder="Title, number or words" autocomplete="off" spellcheck="false" />
+        <ul class="song-list" id="songListSw"></ul>
+      </div>
+
+      <div class="tab-content songs" id="tab-en" hidden>
+        <label class="sr-only" for="songSearchEn">Find an English hymn</label>
+        <input id="songSearchEn" class="find" type="text" placeholder="Title, number or words" autocomplete="off" spellcheck="false" />
+        <ul class="song-list" id="songListEn"></ul>
+      </div>
+
+      <div class="tab-content songs" id="tab-pres" hidden>
+        <button type="button" class="btn full" id="addPresBtn"><svg class="icon"><use href="#i-plus" /></svg><span id="addPresLabel">Add PowerPoint</span></button>
+        <input id="presFile" class="sr-only" type="file" accept=".pptx,.ppt,.ppsx,.pps,.odp" tabindex="-1" aria-hidden="true" />
+        <p class="hint" id="presSetup" role="status" hidden></p>
+        <p class="hint" id="presHelp" hidden>To add PowerPoint files, install <a href="https://www.libreoffice.org/download/" target="_blank" rel="noopener">LibreOffice</a> (free) on this computer, then refresh this page.</p>
+        <ul class="song-list" id="presList"></ul>
+      </div>
+    </section>
+
+    <section class="panel schedule" aria-labelledby="scheduleHeading">
+      <h2 id="scheduleHeading">Schedule</h2>
+      <ol class="schedule-list" id="scheduleList"></ol>
+    </section>
+
+    <section class="panel slides" aria-labelledby="previewTitle">
+      <div class="watermark" aria-hidden="true">OrionView<small>&copy; 2026 Orion Digital Tz</small></div>
+      <div class="slides-head">
+        <h2 id="previewTitle">Preview</h2>
+        <button type="button" class="btn" id="addToScheduleBtn" disabled><svg class="icon"><use href="#i-plus" /></svg>Add to schedule</button>
+        <div class="stepper">
+          <button type="button" class="btn square" id="prevBtn" aria-label="Previous slide" title="Previous slide" disabled><svg class="icon"><use href="#i-prev" /></svg></button>
+          <button type="button" class="btn square" id="nextBtn" aria-label="Next slide" title="Next slide" disabled><svg class="icon"><use href="#i-next" /></svg></button>
+        </div>
+      </div>
+      <div class="slide-list" id="slideList"></div>
+    </section>
+
+    <section class="panel output" aria-label="Live output">
+      <div class="tally" id="tally">
+        <div class="monitor" id="monitor">
+          <iframe id="monitorFrame" src="/overlay.html?monitor" title="Live monitor" tabindex="-1" scrolling="no"></iframe>
+        </div>
+        <div class="tally-row">
+          <p class="tally-label" id="tallyLabel" role="status">Nothing on screen</p>
+          <time class="timer" id="liveTimer" title="Time on screen"></time>
+        </div>
+      </div>
+      <div class="live-actions">
+        <button type="button" class="btn go-live" id="goLiveBtn" disabled><span>Go live</span><small aria-hidden="true">Enter</small></button>
+        <button type="button" class="btn clear" id="clearBtn" disabled><span>Clear screen</span><small aria-hidden="true">Esc</small></button>
+      </div>
+
+      <div class="look">
+        <h2>Background</h2>
+        <div class="bg-gallery" id="bgGallery"></div>
+        <input id="bgFile" class="sr-only" type="file" accept="image/*,video/*" tabindex="-1" aria-hidden="true" />
+        <div class="colors">
+          <label class="color"><input type="color" id="bgColorPicker" value="#12283d" />Plain colour</label>
+          <label class="color"><input type="color" id="bannerColorPicker" value="#0d1b2a" />Text box colour</label>
+          <button type="button" class="link" id="bannerColorResetBtn" hidden>Reset text box</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="popover" id="screensPanel" popover>
+    <h2>Projector</h2>
+    <p id="displayStatus"></p>
+    <button type="button" class="btn full" id="openDisplayBtn">Open projector window</button>
+    <hr />
+    <label class="switch" for="obsToggle">
+      <span><strong>Show in OBS</strong>OBS only displays. It cannot control OrionView.</span>
+      <input type="checkbox" role="switch" id="obsToggle" />
+    </label>
+    <div id="obsDetails" hidden>
+      <label for="obsUrl">Add this address in OBS as a Browser Source</label>
+      <div class="copy-row">
+        <input type="text" id="obsUrl" readonly />
+        <button type="button" class="btn" id="obsCopyBtn">Copy</button>
+      </div>
+      <p id="obsStatus"></p>
     </div>
   </div>
 
-  <div class="layout">
-    <!-- ---------- LEFT: Schedule + Library ---------- -->
-    <div>
-      <div class="panel panel-spaced">
-        <div class="panel-header">Schedule</div>
-        <div class="panel-body">
-          <ul class="schedule-list" id="scheduleList">
-            <li class="schedule-empty">Nothing queued yet. Load a song or verse, then click "Add to Schedule".</li>
-          </ul>
-          <button type="button" class="btn-nav add-to-schedule" id="addToScheduleBtn">+ Add Current to Schedule</button>
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-header">Library</div>
-        <div class="tabs">
-          <button type="button" class="tab-btn active" data-tab="bible">Bible</button>
-          <button type="button" class="tab-btn" data-tab="en">Songs EN</button>
-          <button type="button" class="tab-btn" data-tab="sw">Songs SW</button>
-          <button type="button" class="tab-btn" data-tab="ppt">PPT</button>
-        </div>
-
-        <div class="tab-content active" id="tab-bible">
-          <label for="book">Book</label>
-          <select id="book"><option value="">Loading books…</option></select>
-          <div class="row">
-            <div>
-              <label for="chapter">Chapter</label>
-              <input id="chapter" type="number" min="1" placeholder="3" />
-            </div>
-            <div>
-              <label for="verse">Jump to verse</label>
-              <input id="verse" type="number" min="1" placeholder="16" />
-            </div>
-          </div>
-          <div class="row">
-            <button type="button" class="btn-nav" id="biblePrevBtn" title="Previous verse">&larr; Prev</button>
-            <button type="button" class="btn-nav" id="bibleNextBtn" title="Next verse">Next &rarr;</button>
-          </div>
-        </div>
-
-        <div class="tab-content" id="tab-en">
-          <label for="songSearchEn">Search</label>
-          <input id="songSearchEn" type="text" placeholder="Filter titles…" />
-          <ul class="song-list" id="songListEn"></ul>
-        </div>
-
-        <div class="tab-content" id="tab-sw">
-          <label for="songSearchSw">Search</label>
-          <input id="songSearchSw" type="text" placeholder="Filter titles…" />
-          <ul class="song-list" id="songListSw"></ul>
-        </div>
-
-        <div class="tab-content" id="tab-ppt">
-          <label for="pptFile">Upload presentation (.ppt, .pptx, .odp)</label>
-          <input id="pptFile" type="file" accept=".ppt,.pptx,.odp" />
-          <button type="button" class="btn-nav full-width" id="pptUploadBtn">Upload &amp; Convert</button>
-          <div class="bg-status" id="pptStatus"></div>
-          <ul class="song-list" id="pptList"></ul>
-        </div>
-      </div>
+  <dialog id="palette" class="palette" aria-label="Find anything">
+    <div class="palette-field">
+      <svg class="icon"><use href="#i-search" /></svg>
+      <input id="paletteInput" type="text" placeholder="Verse, song, words, slides or command" autocomplete="off" spellcheck="false"
+        role="combobox" aria-expanded="true" aria-controls="paletteList" aria-label="Find anything" />
     </div>
+    <ul id="paletteList" role="listbox" aria-label="Results"></ul>
+    <p class="palette-help"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> choose <kbd>Enter</kbd> open <kbd>Esc</kbd> close</p>
+  </dialog>
 
-    <!-- ---------- MIDDLE: Preview ---------- -->
-    <div class="panel">
-      <div class="panel-header">Preview</div>
-      <div class="panel-body">
-        <div class="preview-title" id="previewTitle">Nothing loaded</div>
-        <div class="slide-list" id="slideList">
-          <div class="empty-state">Search a Bible verse or pick a song to preview its slides here.</div>
-        </div>
-      </div>
+  <dialog id="keysDialog" aria-labelledby="keysHeading">
+    <h2 id="keysHeading">Keyboard shortcuts</h2>
+    <dl>
+      <div><dt><kbd>Ctrl K</kbd></dt><dd>Find anything, from anywhere</dd></div>
+      <div><dt><kbd>/</kbd></dt><dd>Find a verse or song</dd></div>
+      <div><dt><kbd>Enter</kbd></dt><dd>Go live with the selected slide</dd></div>
+      <div><dt><kbd>&darr;</kbd> <kbd>&rarr;</kbd> <kbd>Space</kbd></dt><dd>Next slide or animation</dd></div>
+      <div><dt><kbd>&uarr;</kbd> <kbd>&larr;</kbd></dt><dd>Previous slide or animation</dd></div>
+      <div><dt><kbd>Esc</kbd></dt><dd>Clear the screen, keep the background</dd></div>
+    </dl>
+    <p>A presentation remote works too: its buttons send Page Down and Page Up.</p>
+    <p><button type="button" class="link" id="versionBtn">OrionView</button></p>
+    <form method="dialog"><button class="btn full">Close</button></form>
+  </dialog>
+
+  <dialog id="updateDialog" aria-labelledby="updateHeading">
+    <h2 id="updateHeading">Updates</h2>
+    <p id="updateState" role="status"></p>
+    <div class="notes" id="updateNotes" tabindex="0" hidden></div>
+    <div class="dialog-actions">
+      <button type="button" class="btn" id="updateLater">Close</button>
+      <button type="button" class="btn go" id="updateNow">Check for updates</button>
     </div>
-
-    <!-- ---------- RIGHT: Live + Backgrounds ---------- -->
-    <div>
-      <div class="panel panel-spaced">
-        <div class="panel-header">Live</div>
-        <div class="panel-body">
-          <div class="live-monitor" id="liveMonitor">
-            <video id="liveMonitorVideo" class="monitor-video" muted loop playsinline autoplay></video>
-            <div class="tint"></div>
-            <div class="card" id="liveCard">
-              <p class="primary" id="livePrimary"></p>
-              <p class="secondary" id="liveSecondary"></p>
-              <p class="reference" id="liveReference"></p>
-            </div>
-          </div>
-          <button type="button" class="btn-go-live" id="goLiveBtn">Go Live</button>
-          <button type="button" class="btn-black" id="blackBtn">Black / Clear Screen</button>
-        </div>
-      </div>
-
-      <div class="panel panel-spaced">
-        <div class="panel-header">Background</div>
-        <div class="panel-body">
-          <div class="bg-gallery" id="bgGallery">
-            <div class="bg-clear-thumb" id="bgClearThumb">None</div>
-          </div>
-          <div class="upload-row">
-            <label for="bgFile">Upload new background (image or video)</label>
-            <input id="bgFile" type="file" accept="image/*,video/*" />
-            <button type="button" class="btn-nav full-width" id="bgUploadBtn">Upload &amp; Add</button>
-          </div>
-          <div class="color-row">
-            <label for="bgColorPicker">Or use a solid color</label>
-            <div class="row">
-              <input type="color" id="bgColorPicker" value="#101820" />
-              <button type="button" class="btn-nav flex-2" id="bgColorApplyBtn">Use This Color</button>
-            </div>
-          </div>
-          <div class="bg-status" id="bgStatus"></div>
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-header">Banner Color</div>
-        <div class="panel-body">
-          <label for="bannerColorPicker">Verse/song card color</label>
-          <div class="row">
-            <input type="color" id="bannerColorPicker" value="#0a0f19" />
-            <button type="button" class="btn-nav flex-2" id="bannerColorApplyBtn">Apply</button>
-          </div>
-          <button type="button" class="btn-nav full-width" id="bannerColorResetBtn">Reset to Default</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    // ---------- Theme ----------
-
-    const themeToggleBtn = document.getElementById('themeToggleBtn');
-
-    function applyTheme(theme) {
-      document.documentElement.setAttribute('data-theme', theme);
-      localStorage.setItem('ew-theme', theme);
-      themeToggleBtn.textContent = theme === 'light' ? '🌙 Dark Mode' : '☀️ Light Mode';
-    }
-
-    applyTheme(localStorage.getItem('ew-theme') || 'dark');
-
-    themeToggleBtn.addEventListener('click', () => {
-      const current = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
-      applyTheme(current === 'light' ? 'dark' : 'light');
-    });
-
-    // ---------- WebSocket ----------
-
-    const statusEl = document.getElementById('status');
-    let ws;
-
-    function connect() {
-      ws = new WebSocket(`ws://${location.host}`);
-      ws.addEventListener('open', () => {
-        statusEl.textContent = 'Connected to overlay';
-        statusEl.className = 'status connected';
-      });
-      ws.addEventListener('close', () => {
-        statusEl.textContent = 'Disconnected — retrying…';
-        statusEl.className = 'status disconnected';
-        setTimeout(connect, 1500);
-      });
-      ws.addEventListener('error', () => ws.close());
-    }
-    connect();
-
-    function send(payload) {
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify(payload));
-      }
-    }
-
-    // ---------- Tabs ----------
-
-    document.querySelectorAll('.tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-        document.querySelectorAll('.tab-content').forEach((c) => c.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
-      });
-    });
-
-    // ---------- Shared preview / live state ----------
-
-    let slides = [];          // current loaded item's slides
-    let selectedIndex = -1;   // index into slides[] currently highlighted
-    let isLive = false;       // whether the selection is being auto-pushed live
-    let currentItem = null;   // descriptor for "Add to Schedule" { label, type, payload }
-
-    const previewTitleEl = document.getElementById('previewTitle');
-    const slideListEl = document.getElementById('slideList');
-
-    function renderSlides(title) {
-      previewTitleEl.textContent = title || 'Nothing loaded';
-      slideListEl.innerHTML = '';
-
-      if (slides.length === 0) {
-        slideListEl.innerHTML = '<div class="empty-state">No slides.</div>';
-        return;
-      }
-
-      slides.forEach((slide, idx) => {
-        const card = document.createElement('div');
-        card.className = 'slide-card' + (idx === selectedIndex ? ' selected' : '');
-
-        const label = document.createElement('div');
-        label.className = 'slide-label';
-        label.textContent = slide.label;
-        card.appendChild(label);
-
-        if (slide.isImage) {
-          const img = document.createElement('img');
-          img.className = 'slide-thumb';
-          img.src = slide.imageUrl;
-          card.appendChild(img);
-        } else {
-          const primary = document.createElement('div');
-          primary.className = 'slide-primary';
-          primary.textContent = slide.primary;
-          card.appendChild(primary);
-
-          if (slide.secondary) {
-            const secondary = document.createElement('div');
-            secondary.className = 'slide-secondary';
-            secondary.textContent = slide.secondary;
-            card.appendChild(secondary);
-          }
-        }
-
-        card.addEventListener('click', () => selectSlide(idx));
-        slideListEl.appendChild(card);
-      });
-    }
-
-    let buildScheduleItem = null; // (idx) => { label, type, payload }, set per loaded item
-
-    function selectSlide(idx) {
-      selectedIndex = idx;
-      renderSlides(previewTitleEl.textContent);
-      if (buildScheduleItem) currentItem = buildScheduleItem(idx);
-      if (isLive) pushLive();
-    }
-
-    // ---------- Live monitor + Go Live / Black ----------
-
-    const liveMonitor = document.getElementById('liveMonitor');
-    const liveCard = document.getElementById('liveCard');
-    const livePrimaryEl = document.getElementById('livePrimary');
-    const liveSecondaryEl = document.getElementById('liveSecondary');
-    const liveReferenceEl = document.getElementById('liveReference');
-
-    function pushLive() {
-      const slide = slides[selectedIndex];
-      if (!slide) return;
-
-      isLive = true;
-
-      if (slide.isImage) {
-        applyBackground(slide.imageUrl);
-        send({ action: 'HIDE' });
-        liveCard.classList.remove('visible');
-        return;
-      }
-
-      send({ action: 'SHOW', primary: slide.primary, secondary: slide.secondary || '', reference: slide.reference || '' });
-
-      livePrimaryEl.textContent = slide.primary;
-      liveSecondaryEl.textContent = slide.secondary || '';
-      liveReferenceEl.textContent = slide.reference || '';
-      liveCard.classList.add('visible');
-    }
-
-    document.getElementById('goLiveBtn').addEventListener('click', pushLive);
-
-    document.getElementById('blackBtn').addEventListener('click', () => {
-      isLive = false;
-      send({ action: 'HIDE' });
-      liveCard.classList.remove('visible');
-    });
-
-    // ---------- Bible tab ----------
-
-    async function loadBookList() {
-      const bookSelect = document.getElementById('book');
-      const res = await fetch('/api/books');
-      const books = await res.json();
-
-      bookSelect.innerHTML = '<option value="">Select a book…</option>';
-      for (const b of books) {
-        const opt = document.createElement('option');
-        opt.value = b.english;
-        opt.textContent = `${b.english} / ${b.swahili}`;
-        bookSelect.appendChild(opt);
-      }
-    }
-    loadBookList();
-
-    let bibleChapterMeta = null; // { book, book_swahili, chapter }
-
-    async function loadChapter() {
-      const book = document.getElementById('book').value.trim();
-      const chapter = document.getElementById('chapter').value.trim();
-      if (!book || !chapter) return;
-
-      const res = await fetch(`/api/bible/chapter?book=${encodeURIComponent(book)}&chapter=${chapter}`);
-      const data = await res.json();
-
-      if (!res.ok) {
-        slides = [];
-        selectedIndex = -1;
-        bibleChapterMeta = null;
-        renderSlides(data.error || 'Not found');
-        currentItem = null;
-        return;
-      }
-
-      bibleChapterMeta = { book, book_swahili: data.book_swahili, chapter: data.chapter };
-
-      slides = data.verses.map((v) => {
-        const reference = `${data.book_swahili.toUpperCase()} ${data.chapter}:${v.verse}`;
-        return { label: `Verse ${v.verse}`, primary: v.swahili_text, secondary: v.english_text, reference, verseNum: v.verse };
-      });
-
-      buildScheduleItem = (idx) => ({
-        label: slides[idx].reference,
-        type: 'bible',
-        payload: { book: bibleChapterMeta.book, chapter: bibleChapterMeta.chapter, verse: slides[idx].verseNum },
-      });
-
-      const verseInput = document.getElementById('verse');
-      const jumpTo = parseInt(verseInput.value, 10);
-      selectedIndex = slides.findIndex((s) => s.verseNum === jumpTo);
-      if (selectedIndex === -1) selectedIndex = 0;
-
-      renderSlides(`${data.book_swahili} ${data.chapter}`);
-      currentItem = buildScheduleItem(selectedIndex);
-
-      if (isLive) pushLive();
-    }
-
-    document.getElementById('book').addEventListener('change', loadChapter);
-    document.getElementById('chapter').addEventListener('change', loadChapter);
-
-    document.getElementById('verse').addEventListener('change', () => {
-      const jumpTo = parseInt(document.getElementById('verse').value, 10);
-      const idx = slides.findIndex((s) => s.verseNum === jumpTo);
-      if (idx !== -1) selectSlide(idx);
-    });
-
-    document.getElementById('bibleNextBtn').addEventListener('click', () => {
-      if (selectedIndex < slides.length - 1) {
-        selectedIndex += 1;
-        document.getElementById('verse').value = slides[selectedIndex].verseNum;
-        selectSlide(selectedIndex);
-      }
-    });
-
-    document.getElementById('biblePrevBtn').addEventListener('click', () => {
-      if (selectedIndex > 0) {
-        selectedIndex -= 1;
-        document.getElementById('verse').value = slides[selectedIndex].verseNum;
-        selectSlide(selectedIndex);
-      }
-    });
-
-    // ---------- Songs tabs (EN / SW) ----------
-
-    async function loadSongList(lang) {
-      const listEl = document.getElementById(lang === 'sw' ? 'songListSw' : 'songListEn');
-      const res = await fetch(`/api/songs?lang=${lang}`);
-      const songs = await res.json();
-      listEl.dataset.songs = JSON.stringify(songs);
-      renderSongList(lang, songs);
-    }
-
-    function renderSongList(lang, songs) {
-      const listEl = document.getElementById(lang === 'sw' ? 'songListSw' : 'songListEn');
-      listEl.innerHTML = '';
-      for (const song of songs) {
-        const li = document.createElement('li');
-        li.textContent = song.title;
-        li.addEventListener('click', () => loadSong(lang, song.id, song.title, li));
-        listEl.appendChild(li);
-      }
-    }
-
-    async function loadSong(lang, id, title, liEl) {
-      document.querySelectorAll(`#songList${lang === 'sw' ? 'Sw' : 'En'} li`).forEach((li) => li.classList.remove('active'));
-      if (liEl) liEl.classList.add('active');
-
-      const res = await fetch(`/api/songs/${encodeURIComponent(id)}?lang=${lang}`);
-      if (!res.ok) return;
-      const data = await res.json();
-
-      const stanzas = data.lyrics.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
-      slides = stanzas.map((text, idx) => {
-        const isChorus = /^chorus\b/i.test(text);
-        const label = isChorus ? 'Chorus' : `Verse ${idx + 1}`;
-        return {
-          label,
-          primary: text.replace(/^chorus\s*/i, '').trim(),
-          secondary: '',
-          reference: `${data.title.toUpperCase()} - ${label.toUpperCase()}`,
-        };
-      });
-      selectedIndex = slides.length ? 0 : -1;
-
-      buildScheduleItem = () => ({
-        label: data.title,
-        type: 'song',
-        payload: { lang, id, title: data.title },
-      });
-
-      renderSlides(data.title);
-      currentItem = buildScheduleItem();
-
-      if (isLive) pushLive();
-    }
-
-    document.getElementById('songSearchEn').addEventListener('input', (e) => {
-      const listEl = document.getElementById('songListEn');
-      const all = JSON.parse(listEl.dataset.songs || '[]');
-      const q = e.target.value.trim().toLowerCase();
-      renderSongList('en', all.filter((s) => s.title.toLowerCase().includes(q)));
-    });
-
-    document.getElementById('songSearchSw').addEventListener('input', (e) => {
-      const listEl = document.getElementById('songListSw');
-      const all = JSON.parse(listEl.dataset.songs || '[]');
-      const q = e.target.value.trim().toLowerCase();
-      renderSongList('sw', all.filter((s) => s.title.toLowerCase().includes(q)));
-    });
-
-    loadSongList('en');
-    loadSongList('sw');
-
-    // ---------- Presentations (PPT) ----------
-
-    const pptListEl = document.getElementById('pptList');
-    const pptStatus = document.getElementById('pptStatus');
-
-    async function loadPresentationList() {
-      const res = await fetch('/api/presentations');
-      const presentations = await res.json();
-      renderPresentationList(presentations);
-    }
-
-    function renderPresentationList(presentations) {
-      pptListEl.innerHTML = '';
-      if (presentations.length === 0) {
-        pptListEl.innerHTML = '<li class="schedule-empty">No presentations uploaded yet.</li>';
-        return;
-      }
-      presentations.forEach((p) => {
-        const li = document.createElement('li');
-        li.className = 'ppt-item';
-
-        const label = document.createElement('span');
-        label.textContent = `${p.name} (${p.slideCount} slides)`;
-        label.addEventListener('click', () => loadPresentation(p.id, p.name));
-        li.appendChild(label);
-
-        const removeBtn = document.createElement('button');
-        removeBtn.className = 'remove-btn';
-        removeBtn.textContent = '×';
-        removeBtn.title = 'Delete presentation';
-        removeBtn.addEventListener('click', async (e) => {
-          e.stopPropagation();
-          await fetch(`/api/presentations/${encodeURIComponent(p.id)}`, { method: 'DELETE' });
-          loadPresentationList();
-        });
-        li.appendChild(removeBtn);
-
-        pptListEl.appendChild(li);
-      });
-    }
-
-    async function loadPresentation(id, name) {
-      const res = await fetch(`/api/presentations/${encodeURIComponent(id)}`);
-      if (!res.ok) return;
-      const data = await res.json();
-
-      slides = data.slides.map((url, idx) => ({
-        label: `Slide ${idx + 1}`,
-        isImage: true,
-        imageUrl: url,
-        reference: `${data.name.toUpperCase()} - SLIDE ${idx + 1}`,
-      }));
-      selectedIndex = slides.length ? 0 : -1;
-
-      buildScheduleItem = (idx) => ({
-        label: `${data.name} - Slide ${idx + 1}`,
-        type: 'ppt',
-        payload: { id, slideIndex: idx },
-      });
-
-      renderSlides(data.name);
-      currentItem = slides.length ? buildScheduleItem(selectedIndex) : null;
-
-      if (isLive) pushLive();
-    }
-
-    document.getElementById('pptUploadBtn').addEventListener('click', async () => {
-      const fileInput = document.getElementById('pptFile');
-      const file = fileInput.files[0];
-      if (!file) {
-        pptStatus.textContent = 'Choose a .ppt/.pptx/.odp file first.';
-        return;
-      }
-
-      pptStatus.textContent = 'Converting… this can take a few seconds.';
-      const formData = new FormData();
-      formData.append('file', file);
-
-      const res = await fetch('/api/presentations', { method: 'POST', body: formData });
-      const data = await res.json();
-
-      if (!res.ok) {
-        pptStatus.textContent = data.error || 'Conversion failed.';
-        return;
-      }
-
-      pptStatus.textContent = `Converted "${data.name}" (${data.slides.length} slides).`;
-      fileInput.value = '';
-      await loadPresentationList();
-      loadPresentation(data.id, data.name);
-    });
-
-    loadPresentationList();
-
-    // ---------- Schedule ----------
-
-    let schedule = [];
-    let scheduleSeq = 0;
-
-    const scheduleListEl = document.getElementById('scheduleList');
-
-    function renderSchedule() {
-      scheduleListEl.innerHTML = '';
-      if (schedule.length === 0) {
-        scheduleListEl.innerHTML = '<li class="schedule-empty">Nothing queued yet. Load a song or verse, then click "Add to Schedule".</li>';
-        return;
-      }
-      schedule.forEach((item) => {
-        const li = document.createElement('li');
-
-        const label = document.createElement('span');
-        label.textContent = item.label;
-        li.appendChild(label);
-
-        const removeBtn = document.createElement('button');
-        removeBtn.className = 'remove-btn';
-        removeBtn.textContent = '×';
-        removeBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          schedule = schedule.filter((s) => s.id !== item.id);
-          renderSchedule();
-        });
-        li.appendChild(removeBtn);
-
-        li.addEventListener('click', () => loadScheduleItem(item));
-        scheduleListEl.appendChild(li);
-      });
-    }
-
-    async function loadScheduleItem(item) {
-      if (item.type === 'bible') {
-        document.querySelector('.tab-btn[data-tab="bible"]').click();
-        document.getElementById('book').value = item.payload.book;
-        document.getElementById('chapter').value = item.payload.chapter;
-        document.getElementById('verse').value = item.payload.verse;
-        loadChapter();
-      } else if (item.type === 'song') {
-        document.querySelector(`.tab-btn[data-tab="${item.payload.lang}"]`).click();
-        loadSong(item.payload.lang, item.payload.id, item.payload.title, null);
-      } else if (item.type === 'ppt') {
-        document.querySelector('.tab-btn[data-tab="ppt"]').click();
-        await loadPresentation(item.payload.id, item.label);
-        if (item.payload.slideIndex < slides.length) selectSlide(item.payload.slideIndex);
-      }
-    }
-
-    document.getElementById('addToScheduleBtn').addEventListener('click', () => {
-      if (!currentItem) return;
-      schedule.push({ id: ++scheduleSeq, label: currentItem.label, type: currentItem.type, payload: currentItem.payload });
-      renderSchedule();
-    });
-
-    // ---------- Backgrounds ----------
-
-    const bgGallery = document.getElementById('bgGallery');
-    const bgClearThumb = document.getElementById('bgClearThumb');
-    const bgStatus = document.getElementById('bgStatus');
-    const liveMonitorVideo = document.getElementById('liveMonitorVideo');
-    let activeBgUrl = null;
-
-    const VIDEO_EXT_RE = /\.(mp4|webm|mov|m4v)$/i;
-
-    function setLiveMonitorBg(url, color) {
-      if (color) {
-        liveMonitorVideo.pause();
-        liveMonitorVideo.removeAttribute('src');
-        liveMonitorVideo.classList.remove('visible');
-        liveMonitor.style.backgroundImage = '';
-        liveMonitor.style.backgroundColor = color;
-        liveMonitor.classList.remove('has-bg');
-      } else if (url && VIDEO_EXT_RE.test(url)) {
-        liveMonitor.style.backgroundColor = '';
-        liveMonitor.style.backgroundImage = '';
-        if (liveMonitorVideo.getAttribute('src') !== url) {
-          liveMonitorVideo.src = url;
-        }
-        liveMonitorVideo.play().catch(() => {});
-        liveMonitorVideo.classList.add('visible');
-        liveMonitor.classList.add('has-bg');
-      } else if (url) {
-        liveMonitorVideo.pause();
-        liveMonitorVideo.removeAttribute('src');
-        liveMonitorVideo.classList.remove('visible');
-        liveMonitor.style.backgroundColor = '';
-        liveMonitor.style.backgroundImage = `url(${url})`;
-        liveMonitor.classList.add('has-bg');
-      } else {
-        liveMonitorVideo.pause();
-        liveMonitorVideo.removeAttribute('src');
-        liveMonitorVideo.classList.remove('visible');
-        liveMonitor.style.backgroundImage = '';
-        liveMonitor.style.backgroundColor = '';
-        liveMonitor.classList.remove('has-bg');
-      }
-    }
-
-    function applyBackground(url) {
-      activeBgUrl = url;
-      send({ action: 'SET_BG', url });
-      setLiveMonitorBg(url, null);
-      renderBgGallery(lastBgList);
-    }
-
-    function applyBackgroundColor(color) {
-      activeBgUrl = null;
-      send({ action: 'SET_BG', color });
-      setLiveMonitorBg(null, color);
-      renderBgGallery(lastBgList);
-    }
-
-    let lastBgList = [];
-
-    function renderBgGallery(urls) {
-      lastBgList = urls;
-      bgGallery.innerHTML = '';
-      bgGallery.appendChild(bgClearThumb);
-
-      urls.forEach((url) => {
-        const thumb = document.createElement('div');
-        thumb.className = 'bg-thumb' + (url === activeBgUrl ? ' active' : '');
-
-        if (VIDEO_EXT_RE.test(url)) {
-          const video = document.createElement('video');
-          video.src = url;
-          video.muted = true;
-          video.loop = true;
-          video.autoplay = true;
-          video.playsInline = true;
-          video.className = 'thumb-video';
-          thumb.appendChild(video);
-        } else {
-          thumb.style.backgroundImage = `url(${url})`;
-        }
-
-        thumb.addEventListener('click', () => applyBackground(url));
-
-        const deleteBtn = document.createElement('button');
-        deleteBtn.type = 'button';
-        deleteBtn.className = 'bg-delete-btn';
-        deleteBtn.title = 'Delete background';
-        deleteBtn.textContent = '×';
-        deleteBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          deleteBackground(url);
-        });
-        thumb.appendChild(deleteBtn);
-
-        bgGallery.appendChild(thumb);
-      });
-
-      bgClearThumb.classList.toggle('active', activeBgUrl === null);
-    }
-
-    async function deleteBackground(url) {
-      const filename = url.split('/').pop();
-      const res = await fetch(`/api/backgrounds/${encodeURIComponent(filename)}`, { method: 'DELETE' });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        bgStatus.textContent = data.error || 'Failed to delete background.';
-        return;
-      }
-
-      if (activeBgUrl === url) {
-        activeBgUrl = null;
-        setLiveMonitorBg(null, null);
-      }
-
-      bgStatus.textContent = 'Background deleted.';
-      await loadBackgrounds();
-    }
-
-    async function loadBackgrounds() {
-      const res = await fetch('/api/backgrounds');
-      const urls = await res.json();
-      renderBgGallery(urls);
-    }
-    loadBackgrounds();
-
-    bgClearThumb.addEventListener('click', () => applyBackground(null));
-
-    document.getElementById('bgUploadBtn').addEventListener('click', async () => {
-      const fileInput = document.getElementById('bgFile');
-      const file = fileInput.files[0];
-      if (!file) {
-        bgStatus.textContent = 'Choose an image file first.';
-        return;
-      }
-
-      bgStatus.textContent = 'Uploading…';
-      const formData = new FormData();
-      formData.append('image', file);
-
-      const res = await fetch('/api/upload-bg', { method: 'POST', body: formData });
-      const data = await res.json();
-
-      if (!res.ok) {
-        bgStatus.textContent = data.error || 'Upload failed.';
-        return;
-      }
-
-      bgStatus.textContent = 'Uploaded.';
-      await loadBackgrounds();
-      applyBackground(data.url);
-      fileInput.value = '';
-    });
-
-    document.getElementById('bgColorApplyBtn').addEventListener('click', () => {
-      applyBackgroundColor(document.getElementById('bgColorPicker').value);
-      bgStatus.textContent = 'Solid background color applied.';
-    });
-
-    // ---------- Banner color ----------
-
-    const bannerStatus = { current: null };
-
-    function hexToRgba(hex, alpha) {
-      const clean = hex.replace('#', '');
-      const r = parseInt(clean.substring(0, 2), 16);
-      const g = parseInt(clean.substring(2, 4), 16);
-      const b = parseInt(clean.substring(4, 6), 16);
-      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-    }
-
-    function applyBannerColor(color) {
-      bannerStatus.current = color;
-      send({ action: 'SET_BANNER_COLOR', color });
-      if (color) {
-        liveCard.style.background = `linear-gradient(135deg, ${hexToRgba(color, 0.78)}, ${hexToRgba(color, 0.6)})`;
-      } else {
-        liveCard.style.background = '';
-      }
-    }
-
-    document.getElementById('bannerColorApplyBtn').addEventListener('click', () => {
-      applyBannerColor(document.getElementById('bannerColorPicker').value);
-    });
-
-    document.getElementById('bannerColorResetBtn').addEventListener('click', () => {
-      applyBannerColor(null);
-    });
-  </script>
+  </dialog>
+
+  <dialog id="deleteDialog" aria-labelledby="deleteHeading">
+    <h2 id="deleteHeading">Delete this background?</h2>
+    <p>The file is removed from this computer and cannot be brought back.</p>
+    <form method="dialog" class="dialog-actions">
+      <button class="btn" value="cancel">Keep it</button>
+      <button class="btn danger" value="delete" id="deleteConfirm">Delete background</button>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/control.js"></script>
 </body>
 </html>
