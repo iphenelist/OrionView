@@ -226,6 +226,7 @@ input:not([type='color'], [type='checkbox'], [type='file']), select {
 .field.wide { grid-column: 1 / -1; }
 .field label, #obsDetails label { display: block; margin-bottom: 0.25rem; font-size: 0.875rem; color: var(--muted); }
 
+.song-book { margin-bottom: 0.75rem; }
 .song-list { flex: 1; min-height: 0; margin-top: 0.5rem; overflow-y: auto; }
 .song-list button {
   display: grid;

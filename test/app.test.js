@@ -107,6 +107,19 @@ test('songs are listed in both languages, with their words', async () => {
   }
 });
 
+test('Tenzi za Rohoni is a song book of its own', async () => {
+  const folder = path.join(dir, 'songs', 'tzr');
+  fs.rmSync(folder, { recursive: true, force: true });
+  assert.deepEqual((await request('/api/songs?lang=tzr')).json(), [], 'no folder, no songs');
+
+  fs.mkdirSync(folder);
+  for (const n of [10, 2]) fs.writeFileSync(path.join(folder, `t${n}.txt`), `${n}-Wimbo wa jaribio ${n}\n\nMstari wa kwanza`);
+  const songs = (await request('/api/songs?lang=tzr')).json();
+  assert.deepEqual(songs.map((s) => s.id), ['t2', 't10']);
+  assert.deepEqual((await request('/api/songs/t2?lang=tzr')).json(), { title: 'Wimbo wa jaribio 2', lyrics: 'Mstari wa kwanza' });
+  assert.equal((await request('/api/songs/t2?lang=sw')).status, 404);
+});
+
 test('what the control panel shows reaches the display, and only the control panel can send', async () => {
   const [control, display] = [await connect('control'), await connect('display')];
   const shown = (text) => display.messages.some((m) => m.action === 'SHOW' && m.text === text);

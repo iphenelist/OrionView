@@ -37,7 +37,12 @@ const BG_EXT_RE = /\.(png|jpe?g|gif|webp|mp4|webm|mov|m4v)$/i;
 const db = new Database(path.join(__dirname, 'bibles.sqlite'), { readonly: true });
 
 const EN_DIR = path.join(__dirname, 'songs', 'en');
-const SW_DIR = path.join(__dirname, 'songs', 'sw');
+// Swahili song books: sw is Nyimbo za Kristo, tzr is Tenzi za Rohoni
+const SW_DIRS = {
+  sw: path.join(__dirname, 'songs', 'sw'),
+  tzr: path.join(__dirname, 'songs', 'tzr'),
+};
+const songBook = (lang) => (Object.hasOwn(SW_DIRS, lang) ? lang : 'en');
 
 const BOOKS = JSON.parse(fs.readFileSync(path.join(__dirname, 'books.json'), 'utf8'));
 const SWAHILI_TO_ENGLISH = new Map(
@@ -435,17 +440,17 @@ function swahiliTitleFromFirstLine(line) {
 
 const SW_EXT_RE = /\.(txt|md)$/;
 
-function swahiliSongPath(id) {
+function swahiliSongPath(dir, id) {
   if (!/^[\w-]+$/.test(id)) return null;
-  return ['.txt', '.md'].map((ext) => path.join(SW_DIR, id + ext)).find((p) => fs.existsSync(p)) || null;
+  return ['.txt', '.md'].map((ext) => path.join(dir, id + ext)).find((p) => fs.existsSync(p)) || null;
 }
 
-function swahiliSongList() {
-  if (!fs.existsSync(SW_DIR)) return [];
-  const files = fs.readdirSync(SW_DIR).filter((f) => SW_EXT_RE.test(f));
+function swahiliSongList(dir) {
+  if (!fs.existsSync(dir)) return [];
+  const files = fs.readdirSync(dir).filter((f) => SW_EXT_RE.test(f));
   const list = [];
   for (const file of files) {
-    const content = fs.readFileSync(path.join(SW_DIR, file), 'utf8');
+    const content = fs.readFileSync(path.join(dir, file), 'utf8');
     const firstLine = content.split('\n')[0] || '';
     const title = swahiliTitleFromFirstLine(firstLine);
     if (!title) continue;
@@ -456,8 +461,8 @@ function swahiliSongList() {
 
 // Lyrics are included so the control panel can search the words inside songs
 app.get('/api/songs', (req, res) => {
-  const lang = req.query.lang === 'sw' ? 'sw' : 'en';
-  res.json(lang === 'sw' ? swahiliSongList() : englishSongList());
+  const book = songBook(req.query.lang);
+  res.json(book === 'en' ? englishSongList() : swahiliSongList(SW_DIRS[book]));
 });
 
 function stripHeaderBlock(content) {
@@ -469,10 +474,10 @@ function stripHeaderBlock(content) {
 }
 
 app.get('/api/songs/:id', (req, res) => {
-  const lang = req.query.lang === 'sw' ? 'sw' : 'en';
+  const book = songBook(req.query.lang);
   const id = req.params.id;
 
-  if (lang === 'en') {
+  if (book === 'en') {
     const meta = loadEnglishMeta();
     const title = meta[id];
     const filePath = englishSongPath(id);
@@ -482,7 +487,7 @@ app.get('/api/songs/:id', (req, res) => {
     const raw = fs.readFileSync(filePath, 'utf8');
     res.json({ title: title.trim(), lyrics: stripHeaderBlock(raw) });
   } else {
-    const filePath = swahiliSongPath(id);
+    const filePath = swahiliSongPath(SW_DIRS[book], id);
     if (!filePath) {
       return res.status(404).json({ error: 'Song not found' });
     }

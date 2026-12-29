@@ -431,11 +431,26 @@ $('quickRef').addEventListener('keydown', (e) => {
 
 // ---------- Songs ----------
 
-const songs = { sw: [], en: [] };
-const songEls = {
-  sw: { list: $('songListSw'), search: $('songSearchSw') },
-  en: { list: $('songListEn'), search: $('songSearchEn') },
+// By song book: sw is Nyimbo za Kristo, tzr is Tenzi za Rohoni, en is the English hymns.
+// Both Swahili books share the Nyimbo tab, where one is chosen at a time.
+const songs = { sw: [], tzr: [], en: [] };
+const songTabs = {
+  sw: { list: $('songListSw'), search: $('songSearchSw'), book: () => $('songBook').value },
+  en: { list: $('songListEn'), search: $('songSearchEn'), book: () => 'en' },
 };
+const tabOfBook = (book) => (book === 'en' ? 'en' : 'sw');
+
+const SONG_BOOK_KEY = 'ew-song-book';
+$('songBook').value = localStorage.getItem(SONG_BOOK_KEY) === 'tzr' ? 'tzr' : 'sw';
+
+function chooseSongBook(book) {
+  $('songBook').value = book;
+  localStorage.setItem(SONG_BOOK_KEY, book);
+  renderSongList('sw');
+}
+
+$('songBook').addEventListener('change', () => chooseSongBook($('songBook').value));
+
 const songNumber = (id) => id.replace(/^\D+/, ''); // n26a -> 26a
 
 // Lower case, no punctuation, single spaces: "Oh, now I see" -> "oh now i see"
@@ -459,16 +474,16 @@ function lineWith(song, text) {
   return song.lines.find((l) => (end += plainWords(l.text).length + 1) > at);
 }
 
-function matchingSongs(lang, text = songEls[lang].search.value) {
+function matchingSongs(book, text) {
   const q = text.trim();
   if (/^\d+$/.test(q)) {
-    return songs[lang].filter((s) => songNumber(s.id).startsWith(q));
+    return songs[book].filter((s) => songNumber(s.id).startsWith(q));
   }
-  const byTitle = songs[lang].filter((s) => squash(s.title).includes(squash(q)));
+  const byTitle = songs[book].filter((s) => squash(s.title).includes(squash(q)));
   const words = plainWords(q);
   if (words.length < 3) return byTitle; // one or two letters would match nearly every song
 
-  const others = songs[lang].filter((s) => !byTitle.includes(s));
+  const others = songs[book].filter((s) => !byTitle.includes(s));
   const withLine = (parts) => others
     .filter((s) => parts.every((part) => s.words.includes(` ${part}`)))
     .map((s) => ({ ...s, line: lineWith(s, parts[0]) }));
@@ -478,16 +493,18 @@ function matchingSongs(lang, text = songEls[lang].search.value) {
   return withLine(words.split(' '));
 }
 
-function renderSongList(lang) {
-  const found = matchingSongs(lang);
-  songEls[lang].list.replaceChildren(
+function renderSongList(tab) {
+  const { list, search } = songTabs[tab];
+  const book = songTabs[tab].book();
+  const found = matchingSongs(book, search.value);
+  list.replaceChildren(
     ...(found.length
       ? found.map((song) => {
           const button = el('button', { type: 'button' },
             el('span', { className: 'num', textContent: songNumber(song.id) }), el('span', { textContent: song.title }));
           if (song.line) button.append(el('span', { className: 'line', textContent: song.line.text }));
           button.dataset.id = song.id;
-          button.addEventListener('click', () => openSong(lang, song.id, song.line?.slide ?? 0, true));
+          button.addEventListener('click', () => openSong(book, song.id, song.line?.slide ?? 0, true));
           return el('li', {}, button);
         })
       : [el('li', { className: 'empty', textContent: 'No song matches. Try fewer words, or its number.' })])
@@ -496,9 +513,9 @@ function renderSongList(lang) {
 }
 
 function markSong() {
-  for (const lang of ['sw', 'en']) {
-    songEls[lang].list.querySelectorAll('button').forEach((button) => {
-      if (loaded?.key === `song:${lang}:${button.dataset.id}`) button.setAttribute('aria-current', 'true');
+  for (const { list, book } of Object.values(songTabs)) {
+    list.querySelectorAll('button').forEach((button) => {
+      if (loaded?.key === `song:${book()}:${button.dataset.id}`) button.setAttribute('aria-current', 'true');
       else button.removeAttribute('aria-current');
     });
   }
@@ -530,15 +547,23 @@ async function openSong(lang, id, index, focus) {
   markSong();
 }
 
-for (const lang of ['sw', 'en']) {
-  fetch(`/api/songs?lang=${lang}`).then((res) => res.json()).then((list) => {
-    songs[lang] = list.map(indexSong);
-    renderSongList(lang);
+for (const book of Object.keys(songs)) {
+  fetch(`/api/songs?lang=${book}`).then((res) => res.json()).then((list) => {
+    songs[book] = list.map(indexSong);
+    if (book === 'tzr') {
+      // With only one Swahili book there is nothing to choose
+      $('songBookField').hidden = !list.length;
+      if (!list.length) $('songBook').value = 'sw';
+    }
+    renderSongList(tabOfBook(book));
   });
-  songEls[lang].search.addEventListener('input', () => renderSongList(lang));
-  songEls[lang].search.addEventListener('keydown', (e) => {
-    const [first] = matchingSongs(lang);
-    if (e.key === 'Enter' && songEls[lang].search.value.trim() && first) openSong(lang, first.id, first.line?.slide ?? 0, true);
+}
+
+for (const [tab, { search, book }] of Object.entries(songTabs)) {
+  search.addEventListener('input', () => renderSongList(tab));
+  search.addEventListener('keydown', (e) => {
+    const [first] = matchingSongs(book(), search.value);
+    if (e.key === 'Enter' && search.value.trim() && first) openSong(book(), first.id, first.line?.slide ?? 0, true);
   });
 }
 
@@ -721,7 +746,8 @@ function openItem({ type, payload, index = 0, clicks = 0 }, focus) {
     showTab('bible');
     return openChapter(payload.book, payload.chapter, payload.verse, focus);
   }
-  showTab(payload.lang);
+  showTab(tabOfBook(payload.lang));
+  if (payload.lang !== 'en' && payload.lang !== $('songBook').value) chooseSongBook(payload.lang);
   return openSong(payload.lang, payload.id, index, focus);
 }
 
@@ -942,7 +968,7 @@ function findAnything(text) {
     .map((p) => ({ kind: 'Slides', name: p.name, run: () => openItem({ type: 'pres', payload: { id: p.id } }, true) }));
   // "clear" means the command, even though songs contain the word too
   const starts = (c) => plainWords(c.name).startsWith(q);
-  return [...commands.filter(starts), ...(verse ? [verse] : []), ...decks, ...songsIn('sw', 'Nyimbo'), ...songsIn('en', 'Hymns'), ...commands.filter((c) => !starts(c))];
+  return [...commands.filter(starts), ...(verse ? [verse] : []), ...decks, ...songsIn('sw', songs.tzr.length ? 'NZK' : 'Nyimbo'), ...songsIn('tzr', 'TZR'), ...songsIn('en', 'Hymns'), ...commands.filter((c) => !starts(c))];
 }
 
 function markFound(idx) {

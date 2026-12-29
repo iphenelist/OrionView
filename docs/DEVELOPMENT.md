@@ -17,7 +17,7 @@ The port can be changed with the `PORT` environment variable.
 ## How the parts work
 
 - **Bible** — choose Swahili (Union Version) or English (King James Version) in the control panel, then pick a book, chapter and verse. The text is in a local SQLite database (`bibles.sqlite`).
-- **Songs** — English (`songs/en`) and Swahili (`songs/sw`) lyrics libraries, searchable by title, number or the words inside the song. They are listed by number, as in the song books.
+- **Songs** — English (`songs/en`) and Swahili (`songs/sw`, Nyimbo za Kristo) lyrics libraries, searchable by title, number or the words inside the song. They are listed by number, as in the song books. A second Swahili book, Tenzi za Rohoni, goes in `songs/tzr` as `t1.txt`, `t2.txt` and so on, in the same format as `songs/sw`. The Nyimbo tab shows a Song book choice when that folder has songs.
 - **PowerPoint** — add `.pptx`, `.ppt`, `.ppsx`, `.pps` or `.odp` files in the Slides tab. Slide transitions and click animations play on the screen. Adding a file uses LibreOffice, which the setup script installs by itself; showing a file that was already added does not need it.
 - **Watermark** — the name OrionView, with "© 2026 Orion Digital Tz" below it, appears faintly behind the slides in the control panel, and in the bottom-right corner of the live monitor, display window and OBS output. In OBS it shows only while a verse or song is on screen.
 - **Backgrounds** — choose one of the default images in `public/backgrounds`, upload your own images or videos (saved in `public/uploads`), or set a plain background colour. The text box colour can be changed too.
@@ -91,7 +91,7 @@ test/                   Automatic tests (npm test)
 docs/                   This page, and the pictures on the GitHub page
 songs/
   en/                    English song lyrics + meta.json (id -> title)
-  sw/                    Swahili song lyrics (title read from first line of each file)
+  sw/                    Nyimbo za Kristo lyrics (title read from first line of each file)
 bibles.sqlite           Bible text, English and Swahili (tables: books, verses)
 bible.sqlite            Original Bible file, no longer used by the app
 books.json              English <-> Swahili book name mapping
@@ -103,8 +103,8 @@ books.json              English <-> Swahili book name mapping
 - `GET /api/books` — list of Bible books (English/Swahili names)
 - `GET /api/bible?book=&chapter=&verse=` — single verse (English + Swahili)
 - `GET /api/bible/chapter?book=&chapter=` — full chapter
-- `GET /api/songs?lang=en|sw` — song list for a language, with lyrics for searching
-- `GET /api/songs/:id?lang=en|sw` — song lyrics
+- `GET /api/songs?lang=en|sw|tzr` — song list for a language, with lyrics for searching
+- `GET /api/songs/:id?lang=en|sw|tzr` — song lyrics
 - `POST /api/upload-bg`, `GET /api/backgrounds`, `DELETE /api/backgrounds/:filename` — background image/video management
 - `POST /api/presentations`, `GET /api/presentations`, `GET /api/presentations/:id`, `DELETE /api/presentations/:id` — PowerPoint files
 
