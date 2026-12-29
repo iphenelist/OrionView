@@ -3,8 +3,9 @@
 #
 #   installer/stage.sh <folder>
 #
-# Works on Linux and in Git Bash on Windows. Needs git, npm, curl and unzip.
-set -euo pipefail
+# Works on Linux and in Git Bash on Windows. Needs git, npm and curl, and unzip on Linux.
+set -Eeuo pipefail
+trap 'echo "::error::stage.sh stopped at line $LINENO: $BASH_COMMAND"' ERR # shown on GitHub's page of the check
 
 cd "$(dirname "$0")/.."
 stage=$1
@@ -24,5 +25,10 @@ download=$(mktemp -d)
 trap 'rm -rf "$download"' EXIT
 curl -fsSL --retry 3 -o "$download/node.zip" "https://nodejs.org/dist/v$version/$name.zip"
 echo "$hash  $download/node.zip" | sha256sum -c -
-unzip -q "$download/node.zip" -d "$download"
+if command -v unzip > /dev/null; then
+  unzip -q "$download/node.zip" -d "$download"
+else
+  # Git Bash may have no unzip, but the tar of Windows itself opens zip files
+  "$(cygpath "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$download/node.zip")" -C "$(cygpath -w "$download")"
+fi
 mv "$download/$name" "$stage/runtime"

@@ -15,6 +15,7 @@ $Silent = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
 function Check($What, $Ok) {
     if (-not $Ok) {
         Get-Content (Join-Path $App 'orionview.log') -ErrorAction SilentlyContinue
+        Write-Host "::error::Not right: $What"
         throw "Not right: $What"
     }
     Write-Host "[OK]  $What"
