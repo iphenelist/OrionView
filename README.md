@@ -4,9 +4,9 @@
 
 **Neno na Nyimbo, kwenye skrini.** OrionView shows Bible verses, songs and PowerPoint in church, on a projector or in OBS. It is free, it runs on your own computer, and after setup it works without internet.
 
-### [Download OrionView](https://github.com/iphenelist/OrionView/releases/latest/download/OrionView.zip)
+### [Download OrionView for Windows](https://github.com/iphenelist/OrionView/releases/latest/download/OrionView-Setup.exe)
 
-For Windows 10 or newer, and Linux. [Kwa Kiswahili](#kwa-kiswahili)
+For Windows 10 or newer. On Linux, [download the zip file](https://github.com/iphenelist/OrionView/releases/latest/download/OrionView.zip). [Kwa Kiswahili](#kwa-kiswahili)
 
 ![The control panel. Yohana 3 is open and verse 16 is live. The schedule is on the left, and the live screen is on the right.](docs/images/control-panel.jpg)
 
@@ -24,19 +24,28 @@ For Windows 10 or newer, and Linux. [Kwa Kiswahili](#kwa-kiswahili)
 
 ## Start using it
 
-1. [Download OrionView](https://github.com/iphenelist/OrionView/releases/latest/download/OrionView.zip) and extract the zip file. On Windows, right-click it and choose **Extract All**.
-2. Open the `OrionView` folder and run the setup file:
-   - **Windows:** double-click `setup_windows`
-   - **Linux:** run `./setup_linux.sh` in a terminal
+**Windows**
+
+1. [Download OrionView-Setup.exe](https://github.com/iphenelist/OrionView/releases/latest/download/OrionView-Setup.exe) and open it.
+2. Windows may say "Windows protected your PC", because OrionView is new to it. Choose **More info**, then **Run anyway**.
+3. Choose **Install**, then **Finish**. The control panel opens in your browser.
+
+**Linux**
+
+1. [Download OrionView.zip](https://github.com/iphenelist/OrionView/releases/latest/download/OrionView.zip) and extract it.
+2. In the `OrionView` folder, run `./setup_linux.sh` in a terminal. The first time needs internet.
 3. The control panel opens in your browser.
 
-The first time needs internet, and no administrator password. PowerPoint support downloads by itself while you use the app (about 375 MB on Windows, 225 MB on Linux).
+No administrator password is needed. PowerPoint support downloads by itself while you use the app (about 375 MB on Windows, 225 MB on Linux).
 
 After the first time, open OrionView with its icon: on the desktop and in the Start menu on Windows, in the applications menu on Linux. There is no terminal to keep open. On a Mac, use `setup_linux.sh` every time.
 
 - **To stop the app**, choose the Quit button at the top right of the control panel. Closing the browser does not stop it.
-- **If the app folder is moved**, run the setup file again to repair the icon.
-- **If something goes wrong**, the app's messages are in `orionview.log` in the app folder.
+- **To remove it from Windows**, open Settings, then Apps, and uninstall OrionView. It asks before it deletes your own backgrounds and PowerPoint files.
+- **If you used the zip file and move the app folder**, run the setup file again to repair the icon.
+- **If something goes wrong**, the app's messages are in `orionview.log` in the app folder. With the Windows installer, that folder is `%LOCALAPPDATA%\Programs\OrionView`.
+
+**Changing from the zip file to the Windows installer?** Quit OrionView and install it. To keep your files, copy `presentations`, `public\uploads` and `settings.json` from the old folder into the new one. The schedule stays by itself. Then delete the old folder.
 
 ## During the service
 
@@ -73,14 +82,14 @@ When a newer version is released, an **Update available** button appears at the 
 - Backgrounds, presentations, settings and the schedule are kept. App files that were edited by hand are replaced; the old ones are in `previous-version`.
 - The update is refused while something is on the screen.
 - If the new version does not start, the previous one comes back by itself.
-- Updates need the app to be started with the setup file. In a Git folder, use `git pull` instead.
+- Updates need the app to be started with its icon or the setup file. In a Git folder, use `git pull` instead.
 
 ## Kwa Kiswahili
 
 OrionView inaonyesha mistari ya Biblia, nyimbo na PowerPoint kanisani, kwenye projekta au OBS. Ni ya bure, na baada ya kuiweka inafanya kazi bila intaneti.
 
-1. [Pakua OrionView](https://github.com/iphenelist/OrionView/releases/latest/download/OrionView.zip), kisha fungua faili la zip. Kwenye Windows, bofya kulia na uchague **Extract All**.
-2. Fungua folda ya `OrionView`, kisha bofya mara mbili `setup_windows`. Mara ya kwanza unahitaji intaneti.
+1. [Pakua OrionView kwa Windows](https://github.com/iphenelist/OrionView/releases/latest/download/OrionView-Setup.exe), kisha ulifungue faili hilo. Windows ikionyesha "Windows protected your PC", chagua **More info**, kisha **Run anyway**.
+2. Bofya **Install**, kisha **Finish**. OrionView itafunguka kwenye browser yako.
 3. Andika mstari, kwa mfano `yoh 3 16`, na ubonyeze Enter. Bonyeza Enter tena ili uonekane kwenye skrini.
 4. Kwa projekta, bofya **Connect a screen**, kisha **Open projector window**.
 

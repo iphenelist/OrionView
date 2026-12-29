@@ -83,6 +83,46 @@ jobs:
           if ($windows) { throw 'The app has a visible window' }
           Invoke-RestMethod -Method Post http://localhost:3000/api/quit
 
+  installer:
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get Inno Setup
+        shell: bash
+        env:
+          TAG: is-7_1_1
+          FILE: innosetup-7.1.1-x64.exe
+          SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
+        run: |
+          curl -fsSL --retry 3 -o inno.exe "https://github.com/jrsoftware/issrc/releases/download/$TAG/$FILE"
+          echo "$SHA256  inno.exe" | sha256sum -c
+      - name: Prepare the files
+        shell: bash
+        run: installer/stage.sh stage
+      - name: Build OrionView-Setup.exe
+        shell: pwsh
+        run: |
+          $inno = Join-Path $env:RUNNER_TEMP 'inno'
+          $setup = Start-Process ./inno.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/CURRENTUSER', '/NORESTART', "/DIR=`"$inno`"" -Wait -PassThru
+          if ($setup.ExitCode) { throw "Inno Setup was not installed: $($setup.ExitCode)" }
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          & "$inno/ISCC.exe" /Qp "/DAppVersion=$version" "/DStage=$PWD\stage" "/O$PWD\out" installer/OrionView.iss
+          if ($LASTEXITCODE) { throw 'The installer was not built' }
+      - name: Install it, use it, install it again, and remove it
+        timeout-minutes: 10
+        shell: pwsh
+        run: installer/test.ps1 out/OrionView-Setup.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          path: out/OrionView-Setup.exe
+          if-no-files-found: error
+          compression-level: 0
+
   packages:
     name: Known security problems in packages
     runs-on: ubuntu-latest

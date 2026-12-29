@@ -38,6 +38,18 @@ To give the app to someone, zip the whole folder including `node_modules`. If yo
 
 To change the default images, add or remove files in `public/backgrounds`. Use only letters, numbers, dots, hyphens and underscores in the file names.
 
+## The Windows installer
+
+`OrionView-Setup.exe` puts the app, its packages and Node.js in `%LOCALAPPDATA%\Programs\OrionView`, so the first start needs no internet and the app can still update itself. It adds the same icons as the setup file. Installing over an older version keeps the user's files. Uninstalling asks before it deletes them.
+
+It is made with [Inno Setup](https://jrsoftware.org/isinfo.php) from `installer/OrionView.iss`. GitHub builds it, installs it, starts it and removes it (`installer/test.ps1`) in every check. To build it yourself on Windows, run `installer/stage.sh stage` in Git Bash, then:
+
+```
+ISCC.exe /DAppVersion=1.2.3 /DStage=C:\path\to\stage installer\OrionView.iss
+```
+
+The installer is not signed, so Windows shows a warning the first time it is opened.
+
 ## Releasing a new version
 
 1. Run `npm version 1.2.3 --no-git-tag-version` with the new version number.
@@ -53,6 +65,7 @@ These run on every pull request, every week, and before every release (`.github/
 
 - the tests (`npm test`) on Windows and Linux
 - the setup files, by really starting and quitting the app with them
+- the Windows installer, by really installing, using and removing it
 - known security problems in the packages
 - passwords and keys left in the code
 - security mistakes in the code (CodeQL; this one does not hold back a release)
@@ -88,6 +101,7 @@ public/
   backgrounds/           Default background images that come with the app
   uploads/               Images and videos added by the user
 test/                   Automatic tests (npm test)
+installer/              Builds OrionView-Setup.exe (not part of the download)
 docs/                   This page, and the pictures on the GitHub page
 songs/
   en/                    English song lyrics + meta.json (id -> title)

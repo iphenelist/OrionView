@@ -3,3 +3,5 @@
 *.sqlite binary
 # Pictures for the GitHub page, not part of the download
 docs/images export-ignore
+# Only needed to build the Windows installer
+installer export-ignore

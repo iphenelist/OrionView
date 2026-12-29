@@ -3,6 +3,7 @@
 //   node run.js                sets up what is missing, starts the app in the background, opens the
 //                              control panel and ends, so the terminal can be closed
 //   node run.js icon           the same, started from the OrionView icon
+//   node run.js start          only starts the app; the Windows installer opens the browser itself
 //   node run.js --background   the part that stays: runs the server and restarts it after an update.
 //                              Its messages go to orionview.log
 
@@ -155,7 +156,8 @@ async function launch() {
     await startInBackground();
     console.log('[OK]  OrionView is running');
   }
-  if (!process.argv.includes('icon')) {
+  const onlyStart = process.argv.includes('start');
+  if (!onlyStart && !process.argv.includes('icon')) {
     try {
       const place = await addShortcut();
       if (place) console.log(`[OK]  Next time, open OrionView with its icon ${place}`);
@@ -163,6 +165,7 @@ async function launch() {
       console.log(`[!]   The OrionView icon could not be added: ${err.message.split('\n')[0]}`);
     }
   }
+  if (onlyStart) return;
   openBrowser(CONTROL_URL);
   console.log('\nYou can close this window. To stop the app, choose Quit in the control panel.');
 }
@@ -171,6 +174,8 @@ async function launch() {
   () => process.exit(),
   (err) => {
     console.error(`[X]   ${err.message}`);
+    // The Windows installer has no window for messages, and sends the user to this file
+    if (process.argv.includes('start')) fs.appendFileSync(LOG_FILE, `[X]   ${err.message}\n`);
     process.exit(1);
   }
 );
